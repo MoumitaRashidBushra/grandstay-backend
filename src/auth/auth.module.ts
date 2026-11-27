@@ -9,8 +9,10 @@ import { PrismaModule } from '../prisma/prisma.module.js';//gives AuthService ac
 import { APP_GUARD } from '@nestjs/core';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 import { RolesGuard } from './guards/roles.guard.js';
+import { parseJwtExpiresIn } from './jwt-expiration.js';
 
 const jwtSecret = process.env.JWT_ACCESS_SECRET; //The JWT secret is read from an environment variable. We deliberately don't use a hardcoded fallback secret.
+const jwtExpiresIn = parseJwtExpiresIn(process.env.JWT_EXPIRES_IN);
 
 if (!jwtSecret) {
   throw new Error('JWT_ACCESS_SECRET environment variable is required');
@@ -28,7 +30,7 @@ if (!jwtSecret) {
     JwtModule.register({
       secret: jwtSecret,
       signOptions: {
-        expiresIn: '15m',
+        expiresIn: jwtExpiresIn,
       },
     }),
   ],

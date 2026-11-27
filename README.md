@@ -135,13 +135,15 @@ npm run start:dev
 
 Edit `.env` and set the values for your machine:
 
-| Variable         | Description                                  | Example                                                  |
-| ---------------- | -------------------------------------------- | -------------------------------------------------------- |
-| `NODE_ENV`       | Runtime environment                          | `development`                                            |
-| `PORT`           | HTTP port                                    | `3000`                                                   |
-| `DATABASE_URL`   | PostgreSQL connection string used by Prisma  | `postgresql://postgres:password@localhost:5432/grandstay` |
-| `JWT_SECRET`     | Secret used to sign JWTs (use a strong value) | `replace_with_a_secure_secret`                           |
-| `JWT_EXPIRES_IN` | JWT lifetime                                 | `1d`                                                     |
+| Variable            | Description                                                          | Example                                                   |
+| ------------------- | -------------------------------------------------------------------- | --------------------------------------------------------- |
+| `NODE_ENV`          | Runtime environment                                                  | `development`                                             |
+| `PORT`              | HTTP port                                                            | `3000`                                                    |
+| `DATABASE_URL`      | PostgreSQL connection string used by Prisma                          | `postgresql://postgres:password@localhost:5432/grandstay` |
+| `JWT_ACCESS_SECRET` | Required signing secret for access tokens; use a long random value   | `replace_with_a_long_random_secret`                       |
+| `JWT_EXPIRES_IN`    | Access-token lifetime (`s`, `m`, `h`, or `d`); defaults to `15m`     | `1d`                                                      |
+
+For example, set `JWT_EXPIRES_IN=1d` to make access tokens expire after one day.
 
 Create the empty database first (name must match `DATABASE_URL`):
 
