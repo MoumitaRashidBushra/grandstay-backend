@@ -14,12 +14,12 @@ describe('PrismaService', () => {
   it('connects on module init', async () => {
     const service = new PrismaService();
     await service.onModuleInit();
-    expect(service.$connect).toHaveBeenCalledTimes(1);
+    expect(Reflect.get(service, '$connect')).toHaveBeenCalledTimes(1);
   });
 
   it('disconnects on module destroy', async () => {
     const service = new PrismaService();
     await service.onModuleDestroy();
-    expect(service.$disconnect).toHaveBeenCalledTimes(1);
+    expect(Reflect.get(service, '$disconnect')).toHaveBeenCalledTimes(1);
   });
 });

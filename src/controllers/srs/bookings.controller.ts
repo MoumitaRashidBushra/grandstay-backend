@@ -1,24 +1,31 @@
 import {
-  Controller,
-  Get,
-  Post,
-  Param,
-  Query,
   Body,
-  Req,
+  Controller,
   ForbiddenException,
+  Get,
+  Headers,
   NotFoundException,
   NotImplementedException,
-  Headers
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+  StreamableFile,
 } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
-import { PrismaService } from '../../prisma/prisma.service.js';
-import type { AuthenticatedRequest } from '../../auth/guards/jwt-auth.guard.js';
+
 import { Roles } from '../../auth/decorators/roles.decorator.js';
+import type { AuthenticatedRequest } from '../../auth/guards/jwt-auth.guard.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { BookingConfirmationService } from '../../services/bookings/booking-confirmation.service.js';
 
 @Controller('bookings')
 export class BookingsController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly bookingConfirmationService: BookingConfirmationService,
+  ) {}
 
   @Post('quote')
   @Roles(UserRole.CUSTOMER)
@@ -26,10 +33,12 @@ export class BookingsController {
     throw new NotImplementedException('Booking quote is not implemented yet');
   }
 
-  
   @Post()
   @Roles(UserRole.CUSTOMER)
-  createBooking(@Body() _body: unknown, @Headers('Idempotency-Key') _idempotencyKey: string): never {
+  createBooking(
+    @Body() _body: unknown,
+    @Headers('Idempotency-Key') _idempotencyKey: string,
+  ): never {
     throw new NotImplementedException(
       'Booking creation/payment is not implemented yet',
     );
@@ -48,11 +57,25 @@ export class BookingsController {
   async getConfirmation(
     @Param('reference') reference: string,
     @Req() request: AuthenticatedRequest,
-  ): Promise<never> {
-    await this.assertBookingReadAccess(reference, request);
-    throw new NotImplementedException(
-      'Booking confirmation PDF is not implemented yet',
+    @Res({ passthrough: true })
+    response: { setHeader: (name: string, value: string) => void },
+  ): Promise<StreamableFile> {
+    const customerId =
+      request.user.role === UserRole.CUSTOMER ? request.user.sub : undefined;
+
+    const pdfBuffer =
+      await this.bookingConfirmationService.generateConfirmationPdf(
+        reference,
+        customerId,
+      );
+
+    response.setHeader('Content-Type', 'application/pdf');
+    response.setHeader(
+      'Content-Disposition',
+      `attachment; filename="confirmation-${reference}.pdf"`,
     );
+
+    return new StreamableFile(pdfBuffer);
   }
 
   @Get(':reference')
@@ -69,10 +92,11 @@ export class BookingsController {
   @Roles(UserRole.ADMIN, UserRole.CUSTOMER)
   async cancelBooking(
     @Param('reference') reference: string,
-    @Req() request: AuthenticatedRequest, 
-    @Headers('Idempotency-Key') _idempotencyKey: string
+    @Req() request: AuthenticatedRequest,
+    @Headers('Idempotency-Key') _idempotencyKey: string,
   ): Promise<never> {
     const role = request.user.role;
+
     if (role !== UserRole.ADMIN && role !== UserRole.CUSTOMER) {
       throw new ForbiddenException('Forbidden');
     }
@@ -87,7 +111,7 @@ export class BookingsController {
       (role === UserRole.CUSTOMER &&
         booking.customerId.toString() !== request.user.sub)
     ) {
-      // SRS: do not reveal whether another customer's booking exists.
+      // Do not reveal whether another customer's booking exists.
       throw new NotFoundException('Booking not found');
     }
 
@@ -101,6 +125,7 @@ export class BookingsController {
     request: AuthenticatedRequest,
   ): Promise<void> {
     const role = request.user.role;
+
     if (
       ![UserRole.ADMIN, UserRole.RECEPTIONIST, UserRole.CUSTOMER].includes(role)
     ) {
@@ -117,7 +142,7 @@ export class BookingsController {
       (role === UserRole.CUSTOMER &&
         booking.customerId.toString() !== request.user.sub)
     ) {
-      // SRS: a customer must receive 404 for another customer's booking.
+      // A customer receives 404 for another customer's booking.
       throw new NotFoundException('Booking not found');
     }
   }

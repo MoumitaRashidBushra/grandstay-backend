@@ -50,9 +50,16 @@ describe('MeController', () => {
   });
 
   it('allows every signed-in role to read their own profile', () => {
-    expect(
-      Reflect.getMetadata(ROLES_KEY, MeController.prototype.getProfile),
-    ).toEqual([UserRole.ADMIN, UserRole.RECEPTIONIST, UserRole.CUSTOMER]);
+    const handler = Object.getOwnPropertyDescriptor(
+      MeController.prototype,
+      'getProfile',
+    )?.value;
+
+    expect(Reflect.getMetadata(ROLES_KEY, handler)).toEqual([
+      UserRole.ADMIN,
+      UserRole.RECEPTIONIST,
+      UserRole.CUSTOMER,
+    ]);
   });
 
   it('throws NotFoundException when the user does not exist', async () => {

@@ -1,33 +1,36 @@
 import {
+  Body,
   Controller,
   Get,
+  NotImplementedException,
   Param,
   Patch,
-  Body,
   Put,
   Query,
-  NotImplementedException,
 } from '@nestjs/common';
+import { UserRole } from '@prisma/client';
 
 import { Public } from '../../auth/decorators/public.decorator.js';
-import { UserRole } from '@prisma/client';
 import { Roles } from '../../auth/decorators/roles.decorator.js';
+import { UpdateSettingsDto } from '../../dto/hotel-settings.dto.js';
+import { SettingsService } from '../../services/settings/settings.service.js';
 
 @Controller('settings')
 export class SettingsController {
+  constructor(private readonly settingsService: SettingsService) {}
+
+  // Allows public access to the current hotel settings.
   @Public()
   @Get()
   getSettings() {
-    return {
-      message: 'Hotel settings endpoint skeleton',
-      access: 'public',
-    };
+    return this.settingsService.getSettings();
   }
 
+  // Only Admin users can update hotel settings.
   @Put()
   @Roles(UserRole.ADMIN)
-  updateSettings(@Body() _body: unknown): never {
-    throw new NotImplementedException('Settings update is not implemented yet');
+  updateSettings(@Body() dto: UpdateSettingsDto) {
+    return this.settingsService.updateSettings(dto);
   }
 }
 
