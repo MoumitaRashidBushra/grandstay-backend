@@ -120,9 +120,6 @@ describe('Authentication regression', () => {
 
 
     it('tells a deactivated user the account is inactive after the correct password', async () => {
-
-    it('rejects a deactivated account after the right password', async () => {
-
       const customer = await createCustomer({ isActive: false });
 
       const response = await api(app).post('/api/v1/auth/login').send({
