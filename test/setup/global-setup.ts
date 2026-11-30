@@ -1,5 +1,5 @@
-
 import { execSync } from 'node:child_process';
+
 import { PrismaClient } from '@prisma/client';
 import { loadTestEnvironment } from './load-test-env.js';
 
