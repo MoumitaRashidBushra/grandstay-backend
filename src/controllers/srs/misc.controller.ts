@@ -6,10 +6,12 @@ import {
   HttpStatus,
   NotImplementedException,
   Post,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { Public } from '../../auth/decorators/public.decorator.js';
 import { isEmptyBody } from '../../auth/validated-body.pipe.js';
 import { RegisterDto } from '../../dto/register.dto.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
 import { AuthService } from '../../services/auth/auth.service.js';
 
 @Controller('auth')
@@ -28,16 +30,26 @@ export class RegistrationSkeletonController {
 }
 
 @Controller()
-export class HealthSkeletonController {
+export class HealthController {
+  constructor(private readonly prisma: PrismaService) {}
+
   @Public()
   @Get('health')
   health() {
-    return { status: 'ok', endpoint: 'health', note: 'Skeleton health response' };
+    return { status: 'ok', endpoint: 'health' };
   }
 
   @Public()
   @Get('ready')
-  ready() {
-    return { status: 'ok', endpoint: 'ready', note: 'Skeleton readiness response' };
+  async ready() {
+    try {
+      await this.prisma.$queryRaw`SELECT 1`;
+    } catch (error) {
+      throw new ServiceUnavailableException('Database is unavailable', {
+        cause: error,
+      });
+    }
+
+    return { status: 'ok', endpoint: 'ready' };
   }
 }
