@@ -135,13 +135,13 @@ npm run start:dev
 
 Edit `.env` and set the values for your machine:
 
-| Variable         | Description                                  | Example                                                  |
-| ---------------- | -------------------------------------------- | -------------------------------------------------------- |
-| `NODE_ENV`       | Runtime environment                          | `development`                                            |
-| `PORT`           | HTTP port                                    | `3000`                                                   |
-| `DATABASE_URL`   | PostgreSQL connection string used by Prisma  | `postgresql://postgres:password@localhost:5432/grandstay` |
-| `JWT_SECRET`     | Secret used to sign JWTs (use a strong value) | `replace_with_a_secure_secret`                           |
-| `JWT_EXPIRES_IN` | JWT lifetime                                 | `1d`                                                     |
+| Variable            | Description                                          | Example                                                   |
+| ------------------- | ---------------------------------------------------- | --------------------------------------------------------- |
+| `NODE_ENV`          | Runtime environment                                  | `development`                                             |
+| `PORT`              | HTTP port                                            | `3000`                                                    |
+| `DATABASE_URL`      | PostgreSQL connection string used by Prisma          | `postgresql://postgres:password@localhost:5432/grandstay` |
+| `JWT_ACCESS_SECRET` | Secret used to sign access JWTs (use a strong value) | `your-long-random-secret-here`                             |
+| `CORS_ORIGIN`       | Browser frontend origin allowed by CORS              | `http://localhost:5173`                                   |
 
 Create the empty database first (name must match `DATABASE_URL`):
 

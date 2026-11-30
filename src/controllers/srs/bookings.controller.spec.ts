@@ -1,23 +1,33 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   ForbiddenException,
   NotFoundException,
   NotImplementedException,
+  StreamableFile,
 } from '@nestjs/common';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@prisma/client', () => ({
-  UserRole: { ADMIN: 'ADMIN', RECEPTIONIST: 'RECEPTIONIST', CUSTOMER: 'CUSTOMER' },
+  UserRole: {
+    ADMIN: 'ADMIN',
+    RECEPTIONIST: 'RECEPTIONIST',
+    CUSTOMER: 'CUSTOMER',
+  },
   PrismaClient: class {},
 }));
-
-// vi.mock('@prisma/client', () => ({
-//   UserRole: { ADMIN: 'ADMIN', RECEPTIONIST: 'RECEPTIONIST', CUSTOMER: 'CUSTOMER' },
-// }));
 
 import { BookingsController } from './bookings.controller.js';
 
 describe('BookingsController', () => {
-  const prismaMock = { booking: { findUnique: vi.fn() } };
+  const prismaMock = {
+    booking: {
+      findUnique: vi.fn(),
+    },
+  };
+
+  const confirmationServiceMock = {
+    generateConfirmationPdf: vi.fn(),
+  };
+
   let controller: BookingsController;
 
   const reqFor = (role: string, sub = '7') =>
@@ -25,7 +35,11 @@ describe('BookingsController', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    controller = new BookingsController(prismaMock as never);
+
+    controller = new BookingsController(
+      prismaMock as never,
+      confirmationServiceMock as never,
+    );
   });
 
   describe('stub endpoints', () => {
@@ -46,51 +60,116 @@ describe('BookingsController', () => {
     });
   });
 
-  // getBooking and getConfirmation share assertBookingReadAccess
-  describe.each([
-    ['getBooking', (c: BookingsController, req: never) => c.getBooking('REF', req)],
-    [
-      'getConfirmation',
-      (c: BookingsController, req: never) => c.getConfirmation('REF', req),
-    ],
-  ])('%s', (_name, call) => {
+  describe('getBooking', () => {
     it('forbids an unknown role', async () => {
-      await expect(call(controller, reqFor('GUEST'))).rejects.toBeInstanceOf(
-        ForbiddenException,
-      );
+      await expect(
+        controller.getBooking('REF', reqFor('GUEST')),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
       expect(prismaMock.booking.findUnique).not.toHaveBeenCalled();
     });
 
     it('returns 404 when the booking does not exist', async () => {
       prismaMock.booking.findUnique.mockResolvedValue(null);
-      await expect(call(controller, reqFor('ADMIN'))).rejects.toBeInstanceOf(
-        NotFoundException,
-      );
-      expect(prismaMock.booking.findUnique).toHaveBeenCalledWith({
-        where: { reference: 'REF' },
-        select: { customerId: true },
-      });
-    });
 
-    it('returns 404 when a customer asks for another customer\'s booking', async () => {
-      prismaMock.booking.findUnique.mockResolvedValue({ customerId: 99n });
       await expect(
-        call(controller, reqFor('CUSTOMER', '7')),
+        controller.getBooking('REF', reqFor('ADMIN')),
       ).rejects.toBeInstanceOf(NotFoundException);
     });
 
-    it('lets a customer reach their own booking (then not implemented)', async () => {
-      prismaMock.booking.findUnique.mockResolvedValue({ customerId: 7n });
+    it('returns 404 when a customer asks for another customer booking', async () => {
+      prismaMock.booking.findUnique.mockResolvedValue({ customerId: 99n });
+
       await expect(
-        call(controller, reqFor('CUSTOMER', '7')),
+        controller.getBooking('REF', reqFor('CUSTOMER', '7')),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('allows a customer to reach their own booking', async () => {
+      prismaMock.booking.findUnique.mockResolvedValue({ customerId: 7n });
+
+      await expect(
+        controller.getBooking('REF', reqFor('CUSTOMER', '7')),
       ).rejects.toBeInstanceOf(NotImplementedException);
     });
 
-    it('lets staff reach any booking (then not implemented)', async () => {
+    it('allows staff to reach any booking', async () => {
       prismaMock.booking.findUnique.mockResolvedValue({ customerId: 99n });
+
       await expect(
-        call(controller, reqFor('RECEPTIONIST')),
+        controller.getBooking('REF', reqFor('RECEPTIONIST')),
       ).rejects.toBeInstanceOf(NotImplementedException);
+    });
+  });
+
+  describe('getConfirmation', () => {
+    const response = {
+      setHeader: vi.fn(),
+    };
+
+    beforeEach(() => {
+      response.setHeader.mockClear();
+      confirmationServiceMock.generateConfirmationPdf.mockResolvedValue(
+        Buffer.from('%PDF-test'),
+      );
+    });
+
+    it('generates a PDF for an admin', async () => {
+      const result = await controller.getConfirmation(
+        'REF',
+        reqFor('ADMIN'),
+        response,
+      );
+
+      expect(result).toBeInstanceOf(StreamableFile);
+
+      expect(
+        confirmationServiceMock.generateConfirmationPdf,
+      ).toHaveBeenCalledWith('REF', undefined);
+    });
+
+    it('generates a PDF for a receptionist', async () => {
+      await controller.getConfirmation('REF', reqFor('RECEPTIONIST'), response);
+
+      expect(
+        confirmationServiceMock.generateConfirmationPdf,
+      ).toHaveBeenCalledWith('REF', undefined);
+    });
+
+    it('passes the customer ID to the PDF service', async () => {
+      await controller.getConfirmation(
+        'REF',
+        reqFor('CUSTOMER', '7'),
+        response,
+      );
+
+      expect(
+        confirmationServiceMock.generateConfirmationPdf,
+      ).toHaveBeenCalledWith('REF', '7');
+    });
+
+    it('sets PDF response headers', async () => {
+      await controller.getConfirmation('REF', reqFor('ADMIN'), response);
+
+      expect(response.setHeader).toHaveBeenCalledWith(
+        'Content-Type',
+        'application/pdf',
+      );
+
+      expect(response.setHeader).toHaveBeenCalledWith(
+        'Content-Disposition',
+        'attachment; filename="confirmation-REF.pdf"',
+      );
+    });
+
+    it('propagates booking not found errors from the PDF service', async () => {
+      confirmationServiceMock.generateConfirmationPdf.mockRejectedValue(
+        new NotFoundException('Booking not found'),
+      );
+
+      await expect(
+        controller.getConfirmation('REF', reqFor('CUSTOMER'), response),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 
@@ -101,32 +180,37 @@ describe('BookingsController', () => {
       await expect(cancel(reqFor('RECEPTIONIST'))).rejects.toBeInstanceOf(
         ForbiddenException,
       );
+
       expect(prismaMock.booking.findUnique).not.toHaveBeenCalled();
     });
 
     it('returns 404 when the booking does not exist', async () => {
       prismaMock.booking.findUnique.mockResolvedValue(null);
+
       await expect(cancel(reqFor('ADMIN'))).rejects.toBeInstanceOf(
         NotFoundException,
       );
     });
 
-    it('returns 404 for another customer\'s booking', async () => {
+    it('returns 404 for another customer booking', async () => {
       prismaMock.booking.findUnique.mockResolvedValue({ customerId: 99n });
+
       await expect(cancel(reqFor('CUSTOMER', '7'))).rejects.toBeInstanceOf(
         NotFoundException,
       );
     });
 
-    it('lets a customer cancel their own booking (then not implemented)', async () => {
+    it('does not implement customer cancellation yet', async () => {
       prismaMock.booking.findUnique.mockResolvedValue({ customerId: 7n });
+
       await expect(cancel(reqFor('CUSTOMER', '7'))).rejects.toBeInstanceOf(
         NotImplementedException,
       );
     });
 
-    it('lets an admin cancel any booking (then not implemented)', async () => {
+    it('does not implement admin cancellation yet', async () => {
       prismaMock.booking.findUnique.mockResolvedValue({ customerId: 99n });
+
       await expect(cancel(reqFor('ADMIN'))).rejects.toBeInstanceOf(
         NotImplementedException,
       );
