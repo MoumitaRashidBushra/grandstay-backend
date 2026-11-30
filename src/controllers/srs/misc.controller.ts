@@ -4,12 +4,10 @@ import {
   Get,
   HttpCode,
   HttpStatus,
-  NotImplementedException,
   Post,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { Public } from '../../auth/decorators/public.decorator.js';
-import { isEmptyBody } from '../../auth/validated-body.pipe.js';
 import { RegisterDto } from '../../dto/register.dto.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AuthService } from '../../services/auth/auth.service.js';
@@ -21,11 +19,8 @@ export class RegistrationSkeletonController {
   @Public()
   @Post('register')
   @HttpCode(HttpStatus.CREATED)
-  register(@Body() body: Record<string, unknown>) {
-    if (isEmptyBody(body)) {
-      throw new NotImplementedException('Registration is not implemented yet');
-    }
-    return this.authService.register(body as unknown as RegisterDto);
+  register(@Body() body: RegisterDto) {
+    return this.authService.register(body);
   }
 }
 

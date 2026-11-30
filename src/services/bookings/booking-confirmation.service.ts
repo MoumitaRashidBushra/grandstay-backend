@@ -31,6 +31,11 @@ function formatTimestamp(value: Date, timezone: string): string {
   }).format(value);
 }
 
+// Hotel check-in and check-out are stored as PostgreSQL TIME values.
+function formatHotelTime(value: Date): string {
+  return value.toISOString().slice(11, 16);
+}
+
 @Injectable()
 export class BookingConfirmationService {
   constructor(private readonly prisma: PrismaService) {}
@@ -107,6 +112,8 @@ export class BookingConfirmationService {
 
     const guestName = booking.leadGuestName || booking.customer.fullName;
     const guestMobile = booking.leadGuestMobile || booking.customer.mobile;
+    const checkinTime = formatHotelTime(settings.checkinTime);
+    const checkoutTime = formatHotelTime(settings.checkoutTime);
 
     const documentDefinition = {
       pageSize: 'A4',
@@ -158,11 +165,7 @@ export class BookingConfirmationService {
           style: 'hotelDetails',
         },
         {
-          text: `Check-in from ${settings.checkinTime
-            .toISOString()
-            .slice(11, 16)} | Check-out by ${settings.checkoutTime
-            .toISOString()
-            .slice(11, 16)}`,
+          text: `Check-in from ${checkinTime} | Check-out by ${checkoutTime}`,
           style: 'hotelDetails',
         },
         { text: 'BOOKING CONFIRMATION', style: 'title' },
@@ -192,11 +195,11 @@ export class BookingConfirmationService {
               ['Room Category', booking.room.category.name],
               [
                 'Check-in Date',
-                formatBookingDate(booking.checkIn, settings.timezone),
+                `${formatBookingDate(booking.checkIn, settings.timezone)} from ${checkinTime}`,
               ],
               [
                 'Check-out Date',
-                formatBookingDate(booking.checkOut, settings.timezone),
+                `${formatBookingDate(booking.checkOut, settings.timezone)} by ${checkoutTime}`,
               ],
               ['Number of Nights', String(booking.nights)],
               ['Hotel Timezone', settings.timezone],
