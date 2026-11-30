@@ -13,8 +13,6 @@ import {
   AdminStaffController,
 } from '../controllers/srs/admin-staff.controller.js';
 
-import { StaffService } from '../services/staff/staff.service.js';
-
 import {
   AvailabilityController,
   CategoriesController,
@@ -42,6 +40,7 @@ import { StaffService } from '../services/staff/staff.service.js';
     CategoriesController,
     AvailabilityController,
     AdminStaffController,
+    AdminCustomersController,
     AdminRoomsController,
     AdminReportsController,
     DeskController,
