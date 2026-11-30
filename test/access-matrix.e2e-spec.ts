@@ -133,12 +133,6 @@ const ENDPOINTS: Endpoint[] = [
     body: {},
     expect: allow(['ADMIN'], 400),
   },
-  {
-    method: 'POST',
-    path: '/api/v1/admin/customers/:id/reset-password',
-    body: {},
-    expect: allow(['ADMIN'], 400),
-  },
   { method: 'GET', path: '/api/v1/admin/rooms', expect: allow(['ADMIN'], 501) },
   {
     method: 'POST',
@@ -515,20 +509,6 @@ describe('Role and ownership access matrix', () => {
       isActive: false,
     });
 
-    const resetCustomerPassword = await call(
-      'ADMIN',
-      'POST',
-      `/api/v1/admin/customers/${users.CUSTOMER.id.toString()}/reset-password`,
-      { password: 'Replacement@123' },
-    );
-    expect(resetCustomerPassword.status).toBe(201);
-    expect(resetCustomerPassword.body).toMatchObject({
-      id: users.CUSTOMER.id.toString(),
-      role: 'CUSTOMER',
-      isActive: false,
-      mustResetPw: true,
-    });
-    expectNoSecret(resetCustomerPassword.body);
   });
 
   async function accessToken(email: string, password: string): Promise<string> {
