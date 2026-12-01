@@ -1,19 +1,23 @@
 import { execSync } from 'node:child_process';
+
 import { PrismaClient } from '@prisma/client';
 import { loadTestEnvironment } from './load-test-env.js';
 
 // Runs once before the API suite: confines migrations to the isolated test schema.
 export default async function globalSetup(): Promise<void> {
   loadTestEnvironment();
+
   const url = process.env.DATABASE_URL;
-  if (!url)
+  if (!url) {
     throw new Error(
       'DATABASE_URL is not set. Add it to .env or export it before running API tests.',
     );
+  }
 
   const parsedUrl = new URL(url);
   const dbName = decodeURIComponent(parsedUrl.pathname.slice(1));
   const schema = parsedUrl.searchParams.get('schema');
+
   if (
     process.env.NODE_ENV !== 'test' ||
     (dbName !== 'grandstay_db' && !dbName.endsWith('_test')) ||
@@ -24,13 +28,14 @@ export default async function globalSetup(): Promise<void> {
     );
   }
 
-  // The suite resets all tables. Create and use a dedicated schema in the chosen
-  // database so GrandStay's public schema and application data stay untouched.
+  // Create the isolated test schema without touching the public schema.
   const publicSchemaUrl = new URL(url);
   publicSchemaUrl.searchParams.set('schema', 'public');
+
   const setupClient = new PrismaClient({
     datasources: { db: { url: publicSchemaUrl.toString() } },
   });
+
   try {
     await setupClient.$executeRawUnsafe(
       'CREATE SCHEMA IF NOT EXISTS "grandstay_test"',
@@ -39,5 +44,9 @@ export default async function globalSetup(): Promise<void> {
     await setupClient.$disconnect();
   }
 
-  execSync('npx prisma migrate deploy', { stdio: 'inherit', env: process.env });
+  // Apply migrations to the isolated test schema.
+  execSync('npx prisma migrate deploy', {
+    stdio: 'inherit',
+    env: process.env,
+  });
 }
