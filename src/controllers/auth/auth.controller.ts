@@ -1,11 +1,13 @@
 import { Body, Controller, Post, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { AuthService, AccountLockedException} from '../../services/auth/auth.service.js';
+import {
+  AuthService,
+  AccountLockedException,
+} from '../../services/auth/auth.service.js';
 import { LoginDto } from '../../dto/login.dto.js';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { Public } from '../../auth/decorators/public.decorator.js';
 import { HttpCode, HttpStatus } from '@nestjs/common';
-
 
 const refreshCookieOptions = {
   httpOnly: true,
@@ -44,9 +46,10 @@ export class AuthController {
       res.cookie('refreshToken', result.refreshToken, refreshCookieOptions);
 
       // Do not expose the raw refresh token in the JSON response.
-      const { refreshToken, ...response } = result;
-
-      return response;
+      return {
+        accessToken: result.accessToken,
+        user: result.user,
+      };
     } catch (error: unknown) {
       //error: unknown: safer than using any
       if (error instanceof AccountLockedException) {
@@ -75,7 +78,7 @@ export class AuthController {
       accessToken: result.accessToken,
     };
   }
-  
+
   @Public()
   @Post('logout') //Creates the logout POST endpoint.
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {

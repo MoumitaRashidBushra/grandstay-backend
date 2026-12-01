@@ -264,13 +264,7 @@ export class StaffService {
       select: staffSelect,
     });
 
-    // Staff means ADMIN and RECEPTIONIST (D12). Admin may also reset customers (D4).
-    if (
-      !existing ||
-      (existing.role !== UserRole.ADMIN &&
-        existing.role !== UserRole.RECEPTIONIST &&
-        existing.role !== UserRole.CUSTOMER)
-    ) {
+    if (!existing) {
       throw new NotFoundException('Account not found');
     }
 
@@ -278,6 +272,10 @@ export class StaffService {
       throw new ForbiddenException(
         'Change your own password from your profile',
       );
+    }
+
+    if (existing.role !== UserRole.RECEPTIONIST) {
+      throw new NotFoundException('Account not found');
     }
 
     const passwordHash = await argon2.hash(password, {

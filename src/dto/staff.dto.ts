@@ -11,6 +11,8 @@ import {
 } from 'class-validator';
 import { UserRole } from '@prisma/client';
 
+import { PASSWORD_PATTERN } from './password-policy.js';
+
 export const STAFF_ROLES = [UserRole.ADMIN, UserRole.RECEPTIONIST] as const;
 
 export type StaffRole = (typeof STAFF_ROLES)[number];
@@ -44,7 +46,10 @@ export class CreateStaffDto {
 
   @IsString()
   @MinLength(8)
-  @MaxLength(72)
+  @MaxLength(64)
+  @Matches(PASSWORD_PATTERN, {
+    message: 'password must contain at least one letter and one digit',
+  })
   password!: string;
 }
 
