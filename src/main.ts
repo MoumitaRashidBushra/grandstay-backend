@@ -7,14 +7,14 @@ async function bootstrap() {
     instrument: ObserveInstrument,
   });
 
+  app.enableShutdownHooks();
+
   configureApp(app);
 
   app.enableCors({
     origin: process.env.CORS_ORIGIN ?? 'http://localhost:5173',
     credentials: true,
   });
-
-  app.setGlobalPrefix('api/v1');
 
   await app.listen(process.env.PORT ?? 3000);
 }
