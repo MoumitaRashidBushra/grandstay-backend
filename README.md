@@ -155,7 +155,7 @@ Configure the following variables in your `.env` file:
 | `DIRECT_URL`        | Direct PostgreSQL connection string used for Prisma migrations | Local PostgreSQL URL    |
 | `JWT_ACCESS_SECRET` | Required signing secret for access tokens                      | Long random secret      |
 | `JWT_EXPIRES_IN`    | Access-token lifetime (`s`, `m`, `h`, or `d`)                  | `15m`                   |
-| `CORS_ORIGIN`       | Browser frontend origin allowed by CORS                        | `http://localhost:5173` |
+| `CORS_ORIGIN`       | Exact browser frontend origin allowed by CORS                  | `http://localhost:5173` |
 
 For deployment, configure the appropriate environment variables in the hosting platform.
 
@@ -309,6 +309,8 @@ Configure the following environment variables in the Vercel project:
 Use the correct database connection strings for each environment.
 
 The Vercel Preview environment is used for staging deployments from the `master` branch. Production deployments use the `main` branch.
+
+Set `CORS_ORIGIN` to the exact frontend origin for each deployment environment. On Vercel, the refresh-token cookie uses `SameSite=None; Secure` so browsers can send it to the separate backend origin. The frontend API client must send credentialed requests, and auth endpoints reject requests with a mismatched `Origin`.
 
 ### Prisma Client generation
 

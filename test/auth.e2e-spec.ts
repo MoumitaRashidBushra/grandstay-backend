@@ -168,7 +168,9 @@ describe('Authentication regression', () => {
       const cookie = setCookie(response, 'refreshToken');
       expect(cookie.toLowerCase()).toContain('httponly');
       expect(cookie).toContain('Path=/api/v1/auth');
-      expect(cookie.toLowerCase()).toContain('samesite=strict');
+      expect(cookie.toLowerCase()).toContain(
+        `samesite=${process.env.VERCEL === '1' ? 'none' : 'strict'}`,
+      );
       expect(cookie).toContain('Max-Age=604800');
 
       const raw = cookieValue(cookie);

@@ -1,4 +1,12 @@
-import { Body, Controller, Post, Req, Res, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Post,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import type { Request, Response } from 'express';
 import {
   AuthService,
@@ -9,13 +17,16 @@ import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { Public } from '../../auth/decorators/public.decorator.js';
 import { HttpCode, HttpStatus } from '@nestjs/common';
 
-const refreshCookieOptions = {
-  httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
-  sameSite: 'strict' as const,
-  path: '/api/v1/auth',
-  maxAge: 7 * 24 * 60 * 60 * 1000,
-};
+function refreshCookieOptions() {
+  const isVercel = process.env.VERCEL === '1';
+
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production' || isVercel,
+    sameSite: isVercel ? ('none' as const) : ('strict' as const),
+    path: '/api/v1/auth',
+  };
+}
 
 @Controller('auth') //defines the controller's route prefix.
 export class AuthController {
@@ -35,15 +46,21 @@ export class AuthController {
   @Post('login')
   @HttpCode(HttpStatus.OK)
   async login(
+    @Req() req: Request,
     @Body() loginDto: LoginDto,
     @Res({ passthrough: true }) res: Response,
   ) {
+    this.assertAllowedOrigin(req);
+
     //res: Response makes the response object available inside the entire method, including catch.
     try {
       const result = await this.authService.login(loginDto);
 
       // Store the refresh token in an HttpOnly cookie.
-      res.cookie('refreshToken', result.refreshToken, refreshCookieOptions);
+      res.cookie('refreshToken', result.refreshToken, {
+        ...refreshCookieOptions(),
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+      });
 
       // Do not expose the raw refresh token in the JSON response.
       return {
@@ -67,12 +84,17 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
+    this.assertAllowedOrigin(req);
+
     const refreshToken = req.cookies?.refreshToken as string | undefined;
 
     const result = await this.authService.refresh(refreshToken);
 
     // Replace the old cookie with the newly rotated refresh token.
-    res.cookie('refreshToken', result.refreshToken, refreshCookieOptions);
+    res.cookie('refreshToken', result.refreshToken, {
+      ...refreshCookieOptions(),
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
 
     return {
       accessToken: result.accessToken,
@@ -82,6 +104,8 @@ export class AuthController {
   @Public()
   @Post('logout') //Creates the logout POST endpoint.
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    this.assertAllowedOrigin(req);
+
     //@Req() req:	Accesses the incoming HTTP request.
     //passthrough: true:	Allows NestJS to handle the response normally while setting response headers.
     const refreshToken = req.cookies?.refreshToken as string | undefined;
@@ -91,15 +115,20 @@ export class AuthController {
 
     // Clear the cookie using the same path and cookie settings.
     //res.clearCookie():	Removes the refresh-token cookie from the browser.
-    res.clearCookie('refreshToken', {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      path: '/api/v1/auth',
-    });
+    res.clearCookie('refreshToken', refreshCookieOptions());
 
     return {
       message: 'Logged out successfully',
     };
+  }
+
+  private assertAllowedOrigin(req: Request): void {
+    const requestOrigin = req.headers?.origin;
+    const allowedOrigin =
+      process.env.CORS_ORIGIN ?? 'http://localhost:5173';
+
+    if (requestOrigin && requestOrigin !== allowedOrigin) {
+      throw new ForbiddenException('Invalid request origin');
+    }
   }
 }
