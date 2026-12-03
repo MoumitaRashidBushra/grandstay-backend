@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 
 import { AuthController } from './auth.controller.js';
 import { AccountLockedException } from '../../services/auth/auth.service.js';
@@ -19,7 +19,7 @@ describe('AuthController', () => {
 
   const cookieOptions = {
     httpOnly: true,
-    sameSite: 'strict',
+    sameSite: process.env.VERCEL === '1' ? 'none' : 'strict',
     path: '/api/v1/auth',
     maxAge: 7 * 24 * 60 * 60 * 1000,
   };
@@ -33,6 +33,7 @@ describe('AuthController', () => {
 
   describe('login', () => {
     const dto = { email: 'jane@example.com', password: 'secret' } as never;
+    const request = { headers: { origin: 'http://localhost:5173' } } as never;
 
     it('sets the refresh cookie and omits the token from the body', async () => {
       authServiceMock.login.mockResolvedValue({
@@ -41,7 +42,7 @@ describe('AuthController', () => {
         user: { id: '1' },
       });
 
-      const result = await controller.login(dto, resMock as never);
+      const result = await controller.login(request, dto, resMock as never);
 
       expect(resMock.cookie).toHaveBeenCalledWith(
         'refreshToken',
@@ -52,11 +53,49 @@ describe('AuthController', () => {
       expect(result).not.toHaveProperty('refreshToken');
     });
 
+    it('sets a secure cross-site cookie on Vercel', async () => {
+      vi.stubEnv('VERCEL', '1');
+      try {
+        authServiceMock.login.mockResolvedValue({
+          accessToken: 'access',
+          refreshToken: 'refresh',
+          user: { id: '1' },
+        });
+
+        await controller.login(request, dto, resMock as never);
+
+        expect(resMock.cookie).toHaveBeenCalledWith(
+          'refreshToken',
+          'refresh',
+          expect.objectContaining({
+            secure: true,
+            sameSite: 'none',
+          }),
+        );
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
+
+    it('rejects login requests from an untrusted origin', async () => {
+      const untrustedRequest = {
+        headers: { origin: 'https://untrusted.example' },
+      };
+
+      await expect(
+        controller.login(untrustedRequest as never, dto, resMock as never),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      expect(authServiceMock.login).not.toHaveBeenCalled();
+    });
+
     it('sets Retry-After and rethrows when the account is locked', async () => {
       const error = new AccountLockedException(30);
       authServiceMock.login.mockRejectedValue(error);
 
-      await expect(controller.login(dto, resMock as never)).rejects.toBe(error);
+      await expect(
+        controller.login(request, dto, resMock as never),
+      ).rejects.toBe(error);
 
       expect(resMock.setHeader).toHaveBeenCalledWith('Retry-After', '30');
       expect(resMock.cookie).not.toHaveBeenCalled();
@@ -66,7 +105,9 @@ describe('AuthController', () => {
       const error = new UnauthorizedException('Invalid email or password');
       authServiceMock.login.mockRejectedValue(error);
 
-      await expect(controller.login(dto, resMock as never)).rejects.toBe(error);
+      await expect(
+        controller.login(request, dto, resMock as never),
+      ).rejects.toBe(error);
 
       expect(resMock.setHeader).not.toHaveBeenCalled();
     });
@@ -78,7 +119,10 @@ describe('AuthController', () => {
         accessToken: 'new-access',
         refreshToken: 'new-refresh',
       });
-      const req = { cookies: { refreshToken: 'old-refresh' } };
+      const req = {
+        headers: { origin: 'http://localhost:5173' },
+        cookies: { refreshToken: 'old-refresh' },
+      };
 
       const result = await controller.refresh(req as never, resMock as never);
 
@@ -102,12 +146,28 @@ describe('AuthController', () => {
 
       expect(authServiceMock.refresh).toHaveBeenCalledWith(undefined);
     });
+
+    it('rejects refresh requests from an untrusted origin', async () => {
+      const req = {
+        headers: { origin: 'https://untrusted.example' },
+        cookies: { refreshToken: 'old-refresh' },
+      };
+
+      await expect(
+        controller.refresh(req as never, resMock as never),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      expect(authServiceMock.refresh).not.toHaveBeenCalled();
+    });
   });
 
   describe('logout', () => {
     it('revokes the token and clears the cookie', async () => {
       authServiceMock.logout.mockResolvedValue(undefined);
-      const req = { cookies: { refreshToken: 'refresh' } };
+      const req = {
+        headers: { origin: 'http://localhost:5173' },
+        cookies: { refreshToken: 'refresh' },
+      };
 
       const result = await controller.logout(req as never, resMock as never);
 
@@ -116,7 +176,7 @@ describe('AuthController', () => {
         'refreshToken',
         expect.objectContaining({
           httpOnly: true,
-          sameSite: 'strict',
+          sameSite: process.env.VERCEL === '1' ? 'none' : 'strict',
           path: '/api/v1/auth',
         }),
       );
