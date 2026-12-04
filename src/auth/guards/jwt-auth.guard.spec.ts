@@ -122,6 +122,7 @@ describe('JwtAuthGuard', () => {
       sub: '1',
       email: 'a@b.c',
       role: 'ADMIN',
+      sid: 'session-1',
     });
   });
 

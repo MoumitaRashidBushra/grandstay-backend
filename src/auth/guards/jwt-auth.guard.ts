@@ -128,6 +128,7 @@ export class JwtAuthGuard implements CanActivate {
       sub: account.id.toString(),
       email: account.email,
       role: account.role,
+      sid: payload.sid,
     };
 
     if (account.mustResetPw) {
