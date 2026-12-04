@@ -1,61 +1,67 @@
+# GrandStay Backend
+
+[![Backend CI](https://github.com/MoumitaRashidBushra/grandstay-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/MoumitaRashidBushra/grandstay-backend/actions/workflows/ci.yml)
+
 <p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
+  <a href="http://nestjs.com/" target="blank">
+    <img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" />
+  </a>
 </p>
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
-
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
+<p align="center">
+  Backend API for the GrandStay Hotel Booking & Reservation Management System, built with NestJS, TypeScript, and PostgreSQL.
 </p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
 
 ## Description
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+GrandStay backend provides authentication, account management, room management, reservations, payments, and other hotel-management APIs.
+
+The application uses the NestJS framework with Prisma ORM and PostgreSQL.
 
 ## Project setup
 
 ### Prerequisites
 
-- Node.js 20+ and npm
-- PostgreSQL 16 running locally (the schema uses the `btree_gist` extension, which ships with the standard Postgres contrib package)
+- Node.js 22.12+ (Node.js 24.x is also supported)
+- npm
+- PostgreSQL 16+
+- Docker Desktop (recommended for local PostgreSQL setup)
 
 ### Install and configure
 
 ```bash
-$ npm install
-$ cp .env.example .env     # on Windows PowerShell: Copy-Item .env.example .env
+npm install
 ```
+
+Create your environment file:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Configure the required environment variables before running the application.
 
 ## Docker Compose setup (PostgreSQL)
 
 This project runs its local database in Docker Compose using the service defined in `docker-compose.yml`.
 
-The Postgres container automatically runs `docker/postgres/init.sql` on first startup, which creates the required `btree_gist` extension for the schema.
+The PostgreSQL container automatically runs `docker/postgres/init.sql` on first startup, which creates the required `btree_gist` extension for the schema.
 
 ### 1. Configure environment variables
 
-Create or update the root `.env` file with the database values:
+Create or update the root `.env` file:
 
 ```env
-POSTGRES_DB=grandstay
+POSTGRES_DB=grandstay_db
 POSTGRES_USER=postgres
-POSTGRES_PASSWORD=password
+POSTGRES_PASSWORD=change_me
 POSTGRES_PORT=5432
-DATABASE_URL=postgresql://postgres:password@localhost:5432/grandstay
+
+DATABASE_URL=postgresql://postgres:change_me@localhost:5432/grandstay_db
+DIRECT_URL=postgresql://postgres:change_me@localhost:5432/grandstay_db
 ```
+
+Use the same database credentials in `DATABASE_URL` and `DIRECT_URL` for local development.
 
 ### 2. Start the database container
 
@@ -63,33 +69,38 @@ DATABASE_URL=postgresql://postgres:password@localhost:5432/grandstay
 docker compose up -d
 ```
 
-Check the database status:
+Check database status:
 
 ```bash
 docker compose ps
 ```
 
-To view logs:
+View logs:
 
 ```bash
 docker compose logs -f postgres
 ```
 
-To stop it:
+Stop the database:
 
 ```bash
 docker compose down
 ```
 
-> The database is exposed on `localhost:5432`, persists in the Docker volume `grandstay_pgdata`, and is initialized by `docker/postgres/init.sql`.
+The database is exposed on `localhost:5432`, persists in the Docker volume `grandstay_pgdata`, and is initialized by `docker/postgres/init.sql`.
 
 ### 3. Run Prisma migrations
 
-After the PostgreSQL container is up, generate the Prisma client and apply migrations:
+After PostgreSQL is running:
+
+```bash
+npx prisma migrate deploy
+```
+
+Generate the Prisma Client manually if needed:
 
 ```bash
 npx prisma generate
-npx prisma migrate deploy
 ```
 
 If you want demo data:
@@ -102,7 +113,7 @@ npx prisma db seed
 
 Use this only for local development when you want a clean database state.
 
-#### Full reset with Docker volume removal
+Full reset with Docker volume removal:
 
 ```bash
 docker compose down -v
@@ -112,225 +123,289 @@ npx prisma migrate reset
 
 This removes the database volume, recreates the PostgreSQL container, and resets the schema and seed data.
 
-#### Manual destructive reset
+Manual destructive reset:
 
 ```bash
-psql -U postgres -h localhost -d grandstay -f prisma/drop_all.sql
+psql -U postgres -h localhost -d grandstay_db -f prisma/drop_all.sql
 npx prisma migrate deploy
 npx prisma db seed
 ```
 
 ## Run the backend locally
 
-Once the database is running and migrations are applied, start the NestJS app:
+Once PostgreSQL is running and migrations are applied:
 
 ```bash
 npm run start:dev
 ```
 
-Edit `.env` and set the values for your machine:
+### Environment variables
 
-| Variable         | Description                                  | Example                                                  |
-| ---------------- | -------------------------------------------- | -------------------------------------------------------- |
-| `NODE_ENV`       | Runtime environment                          | `development`                                            |
-| `PORT`           | HTTP port                                    | `3000`                                                   |
-| `DATABASE_URL`   | PostgreSQL connection string used by Prisma  | `postgresql://postgres:password@localhost:5432/grandstay` |
-| `JWT_SECRET`     | Secret used to sign JWTs (use a strong value) | `replace_with_a_secure_secret`                           |
-| `JWT_EXPIRES_IN` | JWT lifetime                                 | `1d`                                                     |
+Configure the following variables in your `.env` file:
 
-Create the empty database first (name must match `DATABASE_URL`):
+| Variable            | Description                                                    | Example                 |
+| ------------------- | -------------------------------------------------------------- | ----------------------- |
+| `NODE_ENV`          | Runtime environment                                            | `development`           |
+| `PORT`              | HTTP port                                                      | `3000`                  |
+| `POSTGRES_DB`       | PostgreSQL database name                                       | `grandstay_db`          |
+| `POSTGRES_USER`     | PostgreSQL username                                            | `postgres`              |
+| `POSTGRES_PASSWORD` | PostgreSQL password                                            | `change_me`             |
+| `POSTGRES_PORT`     | PostgreSQL port                                                | `5432`                  |
+| `DATABASE_URL`      | PostgreSQL connection string used by Prisma                    | Local PostgreSQL URL    |
+| `DIRECT_URL`        | Direct PostgreSQL connection string used for Prisma migrations | Local PostgreSQL URL    |
+| `JWT_ACCESS_SECRET` | Required signing secret for access tokens                      | Long random secret      |
+| `JWT_EXPIRES_IN`    | Access-token lifetime (`s`, `m`, `h`, or `d`)                  | `15m`                   |
+| `CORS_ORIGIN`       | Exact browser frontend origin allowed by CORS                  | `http://localhost:5173` |
 
-```bash
-$ psql -U postgres -c "CREATE DATABASE grandstay;"
-```
+For deployment, configure the appropriate environment variables in the hosting platform.
+
+Never commit real secrets or environment files to Git.
 
 ## Database (Prisma)
 
-The data layer uses [Prisma](https://www.prisma.io/) 5 with PostgreSQL. Files live in [prisma/](prisma/):
+The data layer uses Prisma 5 with PostgreSQL.
 
-| File                    | Purpose                                                       |
-| ----------------------- | ------------------------------------------------------------- |
-| `prisma/schema.prisma`  | Data model (users, rooms, bookings, payments, invoices, etc.) |
-| `prisma/migrations/`    | SQL migration history (applied in order)                      |
-| `prisma/seed.js`        | Development seed data                                         |
-| `prisma/drop_all.sql`   | Destructive helper that drops every table (dev only)          |
+Files live in `prisma/`:
 
-See [docs/erd.md](docs/erd.md) and [docs/schema.md](docs/schema.md) for the ERD and schema documentation.
+| File                   | Purpose                                                       |
+| ---------------------- | ------------------------------------------------------------- |
+| `prisma/schema.prisma` | Data model (users, rooms, bookings, payments, invoices, etc.) |
+| `prisma/migrations/`   | SQL migration history                                         |
+| `prisma/seed.js`       | Development seed data                                         |
+| `prisma/drop_all.sql`  | Destructive helper that drops every table (development only)  |
+
+See `docs/erd.md` and `docs/schema.md` for the ERD and schema documentation.
 
 ### 1. Generate the Prisma Client
 
 ```bash
-$ npx prisma generate
+npx prisma generate
 ```
 
-This also runs automatically after `npm install` and `prisma migrate`, but run it manually whenever `schema.prisma` changes.
+**Important:** The backend build script automatically generates the Prisma Client before compiling the NestJS application.
+
+The build script in `package.json` is:
+
+```json
+"build": "prisma generate && nest build"
+```
+
+This ensures that the Prisma Client is generated during every build, including Vercel deployments.
+
+You may still run `npx prisma generate` manually when you modify `prisma/schema.prisma` and need to regenerate the client during local development.
 
 ### 2. Run migrations
 
 ```bash
-# development: apply pending migrations (creates the DB schema)
-$ npx prisma migrate dev
+# Development: apply pending migrations
+npx prisma migrate dev
 
-# production / CI: apply existing migrations only, never creates new ones
-$ npx prisma migrate deploy
+# Production / CI: apply existing migrations only
+npx prisma migrate deploy
 
-# check which migrations are applied
-$ npx prisma migrate status
+# Check migration status
+npx prisma migrate status
 ```
 
-To change the schema, edit `prisma/schema.prisma` and run `npx prisma migrate dev --name <describe_change>`, then commit the generated folder under `prisma/migrations/`. Constraints Prisma cannot express are added by hand-editing the migration SQL (see the notes at the bottom of `schema.prisma`).
+To change the schema, edit `prisma/schema.prisma` and run:
+
+```bash
+npx prisma migrate dev --name describe_change
+```
+
+Then commit the generated folder under `prisma/migrations/`.
+
+Constraints Prisma cannot express are added by hand-editing the migration SQL.
 
 ### 3. Seed the database
 
 ```bash
-$ npx prisma db seed
+npx prisma db seed
 ```
 
-This runs `node prisma/seed.js` (configured under `"prisma"."seed"` in `package.json`). `migrate dev` also runs the seed automatically when it creates a fresh database or after a reset.
+This runs `node prisma/seed.js`, configured under `"prisma"."seed"` in `package.json`.
 
 The seed script:
 
-- is **development only** and **re-runnable**: it first **deletes all existing data** from every table, then re-creates it;
-- is deterministic (seeded PRNG), so every run produces the same data;
-- creates hotel settings, room categories (Standard, Deluxe, Suite), rooms, users and a spread of bookings with related records.
+- Is development only and re-runnable.
+- Deletes existing data before recreating it.
+- Is deterministic.
+- Creates hotel settings, room categories, rooms, users, and bookings with related records.
 
 Seeded accounts (all use the password `Password@123`):
 
-| Role         | Email                                              |
-| ------------ | -------------------------------------------------- |
-| ADMIN        | `admin@grandstay.example`                          |
+| Role         | Email                                                  |
+| ------------ | ------------------------------------------------------ |
+| ADMIN        | `admin@grandstay.example`                              |
 | RECEPTIONIST | `reception1@grandstay.example`, `reception2@...`, etc. |
-| CUSTOMER     | generated from names, e.g. `rahim.uddin@example.com` |
+| CUSTOMER     | Generated from names, e.g. `rahim.uddin@example.com`   |
 
-The script prints a summary (room, user and booking counts) when it finishes.
+The script prints a summary when it finishes.
 
 > Never run the seed against a production database.
 
 ### Useful commands
 
 ```bash
-# open Prisma Studio (browser GUI for the data)
-$ npx prisma studio
+# Open Prisma Studio
+npx prisma studio
 
-# drop everything and re-apply all migrations, then seed
-$ npx prisma migrate reset
+# Drop everything and re-apply migrations, then seed
+npx prisma migrate reset
 
-# validate / format the schema
-$ npx prisma validate
-$ npx prisma format
+# Validate / format the schema
+npx prisma validate
+npx prisma format
 
-# manually drop all tables (destructive, dev only)
-$ psql -U USER -h localhost -d DBNAME -f prisma/drop_all.sql
+# Manually drop all tables (destructive, development only)
+psql -U USER -h localhost -d DBNAME -f prisma/drop_all.sql
 ```
 
-### Quick start (fresh clone)
+## Quick start (fresh clone)
 
 ```bash
-$ npm install
-$ cp .env.example .env          # then edit DATABASE_URL
-$ npx prisma migrate deploy        # create tables
-$ npx prisma db seed            # populate sample data
-$ npm run start:dev             # start the API
+npm install
+Copy-Item .env.example .env
+docker compose up -d
+npx prisma migrate deploy
+npm run build
+npm run start:dev
 ```
 
-### Troubleshooting
+The `npm run build` command automatically executes `prisma generate` before `nest build`.
 
-- **`P1001: Can't reach database server`**: check PostgreSQL is running and `DATABASE_URL` host, port and credentials are correct.
-- **`P1003` / database does not exist**: create the database first (see above).
-- **`extension "btree_gist" is not available`**: install the PostgreSQL contrib package, or use a role allowed to create extensions.
-- **`@prisma/client did not initialize yet`**: run `npx prisma generate`.
-- **Drift detected on `migrate dev`**: the DB was changed outside migrations; run `npx prisma migrate reset` (dev only, wipes data).
-
-## Compile and run the project
+## Build and run
 
 ```bash
-# development
-$ npm run start
+# Build the application (generates Prisma Client automatically)
+npm run build
 
-# watch mode
-$ npm run start:dev
+# Development
+npm run start
 
-# production mode
-$ npm run start:prod
+# Watch mode
+npm run start:dev
+
+# Production mode
+npm run start:prod
 ```
+
+The compiled application is generated in the `dist/` directory.
+
+## Deployment
+
+GrandStay backend is deployed using Vercel.
+
+### Vercel deployment configuration
+
+Configure the following environment variables in the Vercel project:
+
+- `NODE_ENV`
+- `JWT_ACCESS_SECRET`
+- `DATABASE_URL`
+- `DIRECT_URL`
+- `CORS_ORIGIN`
+
+Use the correct database connection strings for each environment.
+
+The Vercel Preview environment is used for staging deployments from the `master` branch. Production deployments use the `main` branch.
+
+Set `CORS_ORIGIN` to the exact frontend origin for each deployment environment. On Vercel, the refresh-token cookie uses `SameSite=None; Secure` so browsers can send it to the separate backend origin. The frontend API client must send credentialed requests, and auth endpoints reject requests with a mismatched `Origin`.
+
+### Prisma Client generation
+
+Vercel uses cached dependencies during builds. Therefore, Prisma Client generation must be explicitly included in the build process.
+
+The project handles this through the build script:
+
+```json
+"build": "prisma generate && nest build"
+```
+
+Do not remove the `prisma generate` step from the build script.
+
+### Node.js runtime configuration
+
+The Vercel project uses a supported Node.js runtime.
+
+For the current Vercel Preview deployment, the following runtime configuration is used:
+
+| Variable       | Value                           |
+| -------------- | ------------------------------- |
+| `NODE_OPTIONS` | `--experimental-require-module` |
+
+Configure this as a **Config** environment variable in Vercel Preview if required by the deployed runtime.
+
+### Deployment checklist
+
+- Configure environment variables in Vercel.
+- Ensure the correct Neon database branch is connected.
+- Ensure Prisma migrations are applied.
+- Ensure the build command runs `prisma generate`.
+- Verify the deployment logs and API response after deployment.
+
+Never commit production credentials or `.env` files.
 
 ## Run tests
 
 ```bash
-# unit tests
-$ npm run test
+# Unit tests
+npm run test
 
-# e2e tests
-$ npm run test:e2e
+# Unit tests with coverage
+npm run test:cov
 
-# test coverage
-$ npm run test:cov
+# End-to-end tests
+npm run test:e2e
+
+# Authentication tests
+npm run test:auth
+
+# Access matrix tests
+npm run test:access
 ```
 
-## Deployment
+### API tests (Vitest + Supertest, real PostgreSQL)
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+API tests live in `test/**/*.e2e-spec.ts` and use PostgreSQL with a dedicated `grandstay_test` schema.
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+Locally, `DATABASE_URL` is read from the environment or `.env`. The suite migrates and clears tables only inside that isolated schema.
 
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
+The suite refuses to run unless:
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+- `NODE_ENV=test`
+- The database is `grandstay_db` or ends in `_test`
+- The selected schema is `grandstay_test`
+
+Helpers in `test/utils/` include:
+
+- `createTestApp()` / `api(app)`
+- `resetDatabase()`
+- `createAdmin()`
+- `createReceptionist()`
+- `createCustomer()`
+
+In CI (`.github/workflows/ci.yml`), the same suite runs against a PostgreSQL service container.
+
+## Troubleshooting
+
+- **`P1001: Can't reach database server`**: Check PostgreSQL is running and `DATABASE_URL` host, port, and credentials are correct.
+- **`P1003` / database does not exist**: Create the database first.
+- **`extension "btree_gist" is not available`**: Install the PostgreSQL contrib package or use a role allowed to create extensions.
+- **`@prisma/client did not initialize yet`**: Run `npx prisma generate`.
+- **Prisma Client initialization error on Vercel**: Verify that the build script includes `prisma generate && nest build`.
+- **Drift detected on `migrate dev`**: The database was changed outside migrations; run `npx prisma migrate reset` (development only, wipes data).
 
 ## Observability
 
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
-
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-This project is already instrumented. To connect it, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
-
-```bash
-$ npx @nestjs/observe link
-```
-
-It writes the app key and secret into `.env` and makes every `nest start` script (`start`, `start:dev`, `start:debug`) load it. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
-
-Or do it by hand: create an application and an API key at [observe.nestjs.com](https://observe.nestjs.com), and set the pair as `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment the app runs in.
-
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
+For monitoring and observability, review the [NestJS documentation](https://docs.nestjs.com/).
 
 ## Resources
 
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+- [NestJS Documentation](https://docs.nestjs.com)
+- [NestJS Discord](https://discord.gg/G7Qnnhy)
+- [NestJS Courses](https://courses.nestjs.com/)
 
 ## License
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+Nest is an MIT-licensed open source project.

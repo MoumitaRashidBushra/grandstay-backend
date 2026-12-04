@@ -1,0 +1,107 @@
+name: Backend CI
+
+# Run lint, unit tests and API tests (against PostgreSQL) for every pull request.
+on:
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+# Least privilege: the workflow only needs to read the repository.
+permissions:
+  contents: read
+
+# Cancel outdated runs when new commits are pushed to the same PR.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-test:
+    name: Lint and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # Install the exact dependency set from the lockfile.
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run lint
+        run: npm run lint
+
+      # Unit tests only (vitest default config); e2e tests are excluded.
+      # Fails if coverage drops below the NFR-OPS-03 thresholds in vitest.config.ts.
+      - name: Run unit tests with coverage gate
+        run: npm run test:cov
+
+  # API (e2e) tests run against a real PostgreSQL instance so that Prisma
+  # queries, constraints and migrations are exercised, not mocked.
+  api-tests:
+    name: API tests (PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # Throwaway PostgreSQL service container, created fresh for each run and
+    # destroyed when the job ends. Reachable from the runner at localhost:5432.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: grandstay_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password
+        ports:
+          - 5432:5432
+
+        # Wait until PostgreSQL accepts connections before running any steps.
+        options: >-
+          --health-cmd "pg_isready -U postgres -d grandstay_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    # CI-only credentials for the disposable PostgreSQL container and tests.
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://postgres:password@localhost:5432/grandstay_test
+      JWT_SECRET: ci-test-secret
+      JWT_ACCESS_SECRET: ci-test-secret-for-grandstay-api-tests
+      JWT_EXPIRES_IN: 15m
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # Install the exact dependency set from the lockfile.
+      - name: Install dependencies
+        run: npm ci
+
+      # Generate the typed Prisma client from schema.prisma.
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      # Apply committed migrations (not db push) so CI validates migration history.
+      - name: Apply database migrations
+        run: npx prisma migrate deploy
+
+      # Run the e2e/API suite against the PostgreSQL service database.
+      - name: Run API tests
+        run: npm run test:e2e
+
