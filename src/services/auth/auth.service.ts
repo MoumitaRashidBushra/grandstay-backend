@@ -11,7 +11,7 @@ import { JwtService } from '@nestjs/jwt';
 import { UserRole } from '@prisma/client';
 import * as argon2 from 'argon2';
 
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 import { ChangePasswordDto } from '../../dto/change-password.dto.js';
 import { LoginDto } from '../../dto/login.dto.js';
@@ -60,7 +60,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
   ) {}
-// Converts a raw refresh token into its SHA-256 hash.
+  // Converts a raw refresh token into its SHA-256 hash.
   private hashRefreshToken(token: string): string {
     return createHash('sha256').update(token).digest('hex');
   }
@@ -69,20 +69,22 @@ export class AuthService {
   private async createRefreshToken(userId: bigint) {
     const refreshToken = randomBytes(64).toString('hex');
     const tokenHash = this.hashRefreshToken(refreshToken);
+    const sessionId = randomUUID();
 
     await this.prisma.refreshToken.create({
       data: {
         userId,
+        sessionId,
         tokenHash,
         expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_MS),
       },
     });
 
     // The raw token is returned only so the controller can set the cookie.
-    return refreshToken;
+    return { refreshToken, sessionId };
   }
 
-private async recordFailedLogin(userId: bigint): Promise<void> {
+  private async recordFailedLogin(userId: bigint): Promise<void> {
     await this.prisma.$executeRaw`
       WITH login_attempt AS (
         SELECT
@@ -129,7 +131,7 @@ private async recordFailedLogin(userId: bigint): Promise<void> {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-// Check whether this account is currently locked.
+    // Check whether this account is currently locked.
     const now = new Date();
 
     if (user.lockedUntil && user.lockedUntil > now) {
@@ -145,8 +147,8 @@ private async recordFailedLogin(userId: bigint): Promise<void> {
 
     try {
       passwordIsValid = await argon2.verify(
-        user.passwordHash,//the hash stored in PostgreSQL.
-        loginDto.password,//the plain-text password submitted by the user.
+        user.passwordHash, //the hash stored in PostgreSQL.
+        loginDto.password, //the plain-text password submitted by the user.
       );
     } catch {
       passwordIsValid = false;
@@ -177,15 +179,16 @@ private async recordFailedLogin(userId: bigint): Promise<void> {
     //   throw new UnauthorizedException('Invalid email or password');
     // }
 
-    // 4. Generate the 15-min access token.
-    const accessToken = await this.jwtService.signAsync({
-      sub: user.id.toString(),//sub: User ID (the standard JWT subject claim)
-      email: user.email,//email: User's email
-      role: user.role,//role: ADMIN, RECEPTIONIST or CUSTOMER
-    });
+    // 4. Generate and store the hashed 7-day refresh token.
+    const { refreshToken, sessionId } = await this.createRefreshToken(user.id);
 
-    // 5. Generate and store the hashed 7-day refresh token.
-    const refreshToken = await this.createRefreshToken(user.id);
+    // 5. Generate the 15-min access token bound to this login session.
+    const accessToken = await this.jwtService.signAsync({
+      sub: user.id.toString(), //sub: User ID (the standard JWT subject claim)
+      email: user.email, //email: User's email
+      role: user.role, //role: ADMIN, RECEPTIONIST or CUSTOMER
+      sid: sessionId,
+    });
 
     // 6. Return the token and safe user information.
     // The controller must NOT include it in the JSON response.
@@ -197,7 +200,7 @@ private async recordFailedLogin(userId: bigint): Promise<void> {
         fullName: user.fullName,
         email: user.email,
         role: user.role,
-        mustResetPw: user.mustResetPw,//SRS requires newly created receptionists with temporary passwords to change their passwords at first login (FR-AUTH-03). Returning this flag allows the frontend to handle that requirement later.
+        mustResetPw: user.mustResetPw, //SRS requires newly created receptionists with temporary passwords to change their passwords at first login (FR-AUTH-03). Returning this flag allows the frontend to handle that requirement later.
       },
     };
   }
@@ -253,17 +256,19 @@ private async recordFailedLogin(userId: bigint): Promise<void> {
       await tx.refreshToken.create({
         data: {
           userId: storedToken.userId,
+          sessionId: storedToken.sessionId,
           tokenHash: newTokenHash,
           expiresAt: newExpiresAt,
         },
       });
     });
 
-    // 5. Issue a fresh 15-minute access token.
+    // 5. Issue a fresh 15-minute access token for the same login session.
     const accessToken = await this.jwtService.signAsync({
       sub: storedToken.user.id.toString(),
       email: storedToken.user.email,
       role: storedToken.user.role,
+      sid: storedToken.sessionId,
     });
 
     return {
@@ -271,7 +276,6 @@ private async recordFailedLogin(userId: bigint): Promise<void> {
       refreshToken: newRefreshToken,
     };
   }
-
 
   async register(dto: RegisterDto) {
     if (dto.role !== undefined && dto.role !== UserRole.CUSTOMER) {
@@ -366,31 +370,34 @@ private async recordFailedLogin(userId: bigint): Promise<void> {
   }
 
   async logout(refreshToken?: string): Promise<void> {
-  // No refresh token means there is nothing to revoke.
-  if (!refreshToken) {
-    return;
-  }
-
-  // Hash the incoming token to match the hash stored in PostgreSQL.This converts the raw refresh token into a 64-character hexadecimal SHA-256 hash
-  /*const tokenHash = createHash('sha256')
-    .update(refreshToken)
-    .digest('hex');*/
+    // No refresh token means there is nothing to revoke.
+    if (!refreshToken) {
+      return;
+    }
 
     const tokenHash = this.hashRefreshToken(refreshToken);
+    const storedToken = await this.prisma.refreshToken.findUnique({
+      where: { tokenHash },
+      select: { userId: true, sessionId: true },
+    });
 
+    if (!storedToken) {
+      return;
+    }
 
-  // Revoke the matching token if it has not already been revoked.
-  await this.prisma.refreshToken.updateMany({
-    where: {
-      tokenHash,
-      revokedAt: null,
-    },
-    data: {
-      revokedAt: new Date(),
-    },
-  });
-}
-//updateMany doesnt throw error if token doesnot exist
+    // Revoke every refresh token from this login, including ones rotated in other tabs.
+    await this.prisma.refreshToken.updateMany({
+      where: {
+        userId: storedToken.userId,
+        sessionId: storedToken.sessionId,
+        revokedAt: null,
+      },
+      data: {
+        revokedAt: new Date(),
+      },
+    });
+  }
+  //updateMany doesnt throw error if token doesnot exist
 
   private async hashPassword(password: string): Promise<string> {
     return argon2.hash(password, {
@@ -399,7 +406,10 @@ private async recordFailedLogin(userId: bigint): Promise<void> {
     });
   }
 
-  private async passwordMatches(hash: string, password: string): Promise<boolean> {
+  private async passwordMatches(
+    hash: string,
+    password: string,
+  ): Promise<boolean> {
     try {
       return await argon2.verify(hash, password);
     } catch {

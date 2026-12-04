@@ -29,6 +29,7 @@ export interface AccessTokenPayload {
   sub: string;
   email: string;
   role: UserRole;
+  sid: string;
 }
 
 // An Express request that also carries the logged-in user.
@@ -47,7 +48,8 @@ export class JwtAuthGuard implements CanActivate {
   // Runs before every route. Returns true to allow, throws 401 to block.
   async canActivate(context: ExecutionContext): Promise<boolean> {
     // 1. Routes marked @Public() (like login) skip the token check.
-    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [//The decorator and JWT guard now use the same metadata key. When a route has @Public(), the JWT guard recognizes it and skips authentication.
+    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+      //The decorator and JWT guard now use the same metadata key. When a route has @Public(), the JWT guard recognizes it and skips authentication.
       context.getHandler(),
       context.getClass(),
     ]);
@@ -71,7 +73,7 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     // 4. Make sure the token has the user info we need.
-    if (!payload.sub || !payload.email || !payload.role) {
+    if (!payload.sub || !payload.email || !payload.role || !payload.sid) {
       throw new UnauthorizedException('Unauthorized');
     }
 
@@ -99,6 +101,26 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     if (!account || !account.isActive) {
+      throw new UnauthorizedException('Unauthorized');
+    }
+
+    // Logout revokes this session. A still-unexpired access token must not keep working.
+    let liveSession: { id: bigint } | null;
+    try {
+      liveSession = await this.prisma.refreshToken.findFirst({
+        where: {
+          sessionId: payload.sid,
+          userId: account.id,
+          revokedAt: null,
+          expiresAt: { gt: new Date() },
+        },
+        select: { id: true },
+      });
+    } catch {
+      throw new UnauthorizedException('Unauthorized');
+    }
+
+    if (!liveSession) {
       throw new UnauthorizedException('Unauthorized');
     }
 

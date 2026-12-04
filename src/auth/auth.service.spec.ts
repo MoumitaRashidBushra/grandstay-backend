@@ -93,6 +93,17 @@ describe('AuthService', () => {
       });
 
       expect(prisma.refreshToken.create).toHaveBeenCalled();
+      const createdSessionId =
+        prisma.refreshToken.create.mock.calls[0][0].data.sessionId;
+      expect(createdSessionId).toEqual(expect.any(String));
+      expect(jwtService.signAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sub: mockUser.id.toString(),
+          email: mockUser.email,
+          role: mockUser.role,
+          sid: createdSessionId,
+        }),
+      );
     });
 
     it('should reject an unknown email', async () => {
@@ -193,9 +204,9 @@ describe('AuthService', () => {
     it('should reject an unknown refresh token', async () => {
       prisma.refreshToken.findUnique.mockResolvedValue(null);
 
-      await expect(
-        authService.refresh('invalid-token'),
-      ).rejects.toThrow(UnauthorizedException);
+      await expect(authService.refresh('invalid-token')).rejects.toThrow(
+        UnauthorizedException,
+      );
     });
 
     it('should reject a revoked refresh token', async () => {
@@ -207,9 +218,9 @@ describe('AuthService', () => {
         user: mockUser,
       });
 
-      await expect(
-        authService.refresh('revoked-token'),
-      ).rejects.toThrow(UnauthorizedException);
+      await expect(authService.refresh('revoked-token')).rejects.toThrow(
+        UnauthorizedException,
+      );
     });
 
     it('should reject an expired refresh token', async () => {
@@ -221,9 +232,9 @@ describe('AuthService', () => {
         user: mockUser,
       });
 
-      await expect(
-        authService.refresh('expired-token'),
-      ).rejects.toThrow(UnauthorizedException);
+      await expect(authService.refresh('expired-token')).rejects.toThrow(
+        UnauthorizedException,
+      );
     });
 
     it('should reject a token belonging to an inactive user', async () => {
@@ -235,15 +246,16 @@ describe('AuthService', () => {
         user: { ...mockUser, isActive: false },
       });
 
-      await expect(
-        authService.refresh('inactive-user-token'),
-      ).rejects.toThrow(UnauthorizedException);
+      await expect(authService.refresh('inactive-user-token')).rejects.toThrow(
+        UnauthorizedException,
+      );
     });
 
     it('should rotate a valid refresh token', async () => {
       prisma.refreshToken.findUnique.mockResolvedValue({
         id: BigInt(1),
         userId: BigInt(1),
+        sessionId: 'session-1',
         revokedAt: null,
         expiresAt: new Date(Date.now() + 60000),
         user: mockUser,
@@ -267,7 +279,15 @@ describe('AuthService', () => {
       expect(result.refreshToken).not.toBe('valid-refresh-token');
 
       expect(tx.refreshToken.updateMany).toHaveBeenCalled();
-      expect(tx.refreshToken.create).toHaveBeenCalled();
+      expect(tx.refreshToken.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          userId: BigInt(1),
+          sessionId: 'session-1',
+        }),
+      });
+      expect(jwtService.signAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ sid: 'session-1' }),
+      );
     });
 
     it('should reject refresh token reuse during rotation', async () => {
@@ -290,9 +310,9 @@ describe('AuthService', () => {
         callback(tx),
       );
 
-      await expect(
-        authService.refresh('already-used-token'),
-      ).rejects.toThrow(UnauthorizedException);
+      await expect(authService.refresh('already-used-token')).rejects.toThrow(
+        UnauthorizedException,
+      );
 
       expect(tx.refreshToken.create).not.toHaveBeenCalled();
     });
@@ -305,22 +325,35 @@ describe('AuthService', () => {
       expect(prisma.refreshToken.updateMany).not.toHaveBeenCalled();
     });
 
-    it('should revoke the supplied refresh token', async () => {
+    it('should revoke every token in the logged-out session', async () => {
+      prisma.refreshToken.findUnique.mockResolvedValue({
+        userId: BigInt(1),
+        sessionId: 'session-1',
+      });
       prisma.refreshToken.updateMany.mockResolvedValue({ count: 1 });
 
       await authService.logout('valid-refresh-token');
 
-      expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            revokedAt: null,
-            tokenHash: expect.any(String),
-          }),
-          data: {
-            revokedAt: expect.any(Date),
-          },
-        }),
-      );
+      expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
+        where: {
+          userId: BigInt(1),
+          sessionId: 'session-1',
+          revokedAt: null,
+        },
+        data: {
+          revokedAt: expect.any(Date),
+        },
+      });
+    });
+
+    it('should do nothing when the refresh token is unknown', async () => {
+      prisma.refreshToken.findUnique.mockResolvedValue(null);
+
+      await expect(
+        authService.logout('missing-token'),
+      ).resolves.toBeUndefined();
+
+      expect(prisma.refreshToken.updateMany).not.toHaveBeenCalled();
     });
   });
 });
