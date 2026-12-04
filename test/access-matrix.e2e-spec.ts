@@ -1,3 +1,8 @@
+// HTL-35.3 role and ownership access matrix.
+// NFR-SEC-03: every mounted route is called with no token and with each role.
+// NFR-SEC-04: a booking reference or invoice number returns another customer's
+// data to nobody. Profile reads follow the token subject.
+
 import { ThrottlerGuard } from '@nestjs/throttler';
 import type { TestApp } from './utils/app.js';
 import { api, createTestApp } from './utils/app.js';
@@ -7,11 +12,6 @@ import {
   createCustomer,
   createReceptionist,
 } from './utils/factories.js';
-
-// HTL-35.3 role and ownership access matrix.
-// NFR-SEC-03: every mounted route is called with no token and with each role.
-// NFR-SEC-04: a booking reference or invoice number returns another customer's
-// data to nobody. Profile reads follow the token subject.
 
 const ROLES = ['ADMIN', 'RECEPTIONIST', 'CUSTOMER'] as const;
 type Role = (typeof ROLES)[number];
@@ -58,13 +58,26 @@ const ENDPOINTS: Endpoint[] = [
   { method: 'GET', path: '/api/v1', expect: everyone(200) },
   { method: 'GET', path: '/api/v1/health', expect: everyone(200) },
   { method: 'GET', path: '/api/v1/ready', expect: everyone(200) },
+
+  // Hotel settings are publicly readable.
   { method: 'GET', path: '/api/v1/settings', expect: everyone(200) },
+
+  // Only Admin can update hotel settings with a valid payload.
   {
     method: 'PUT',
     path: '/api/v1/settings',
-    body: {},
-    expect: allow(['ADMIN'], 501),
+    body: {
+      name: 'GrandStay Hotel',
+      address: 'Dhaka, Bangladesh',
+      phone: '+8801700000000',
+      email: 'contact@grandstay.example',
+      checkinTime: '14:00',
+      checkoutTime: '12:00',
+      timezone: 'Asia/Dhaka',
+    },
+    expect: allow(['ADMIN'], 200),
   },
+
   { method: 'GET', path: '/api/v1/categories', expect: everyone(200) },
   { method: 'GET', path: '/api/v1/categories/:id', expect: everyone(200) },
   {
@@ -130,12 +143,6 @@ const ENDPOINTS: Endpoint[] = [
   {
     method: 'PATCH',
     path: '/api/v1/admin/customers/:id',
-    body: {},
-    expect: allow(['ADMIN'], 400),
-  },
-  {
-    method: 'POST',
-    path: '/api/v1/admin/customers/:id/reset-password',
     body: {},
     expect: allow(['ADMIN'], 400),
   },
@@ -272,7 +279,22 @@ describe('Role and ownership access matrix', () => {
         .overrideGuard(ThrottlerGuard)
         .useValue({ canActivate: () => true }),
     );
+
     await resetDatabase();
+
+    // Creates the initial hotel settings record for public settings tests.
+    await prisma.hotelSettings.create({
+      data: {
+        id: 1,
+        name: 'GrandStay Hotel',
+        address: 'Dhaka, Bangladesh',
+        phone: '+8801700000000',
+        email: 'contact@grandstay.example',
+        checkinTime: new Date('1970-01-01T14:00:00.000Z'),
+        checkoutTime: new Date('1970-01-01T12:00:00.000Z'),
+        timezone: 'Asia/Dhaka',
+      },
+    });
 
     const [admin, receptionist, customer, stranger] = await Promise.all([
       createAdmin(),
@@ -280,8 +302,10 @@ describe('Role and ownership access matrix', () => {
       createCustomer(),
       createCustomer(),
     ]);
+
     users = { ADMIN: admin, RECEPTIONIST: receptionist, CUSTOMER: customer };
     otherCustomer = stranger;
+
     await seedOwnedRecords(customer, stranger, admin.id);
 
     tokens = {
@@ -292,6 +316,7 @@ describe('Role and ownership access matrix', () => {
       ),
       CUSTOMER: await accessToken(customer.email, customer.password),
     };
+
     otherToken = await accessToken(stranger.email, stranger.password);
   });
 
@@ -306,6 +331,7 @@ describe('Role and ownership access matrix', () => {
         method,
         path,
       })).sort(byRoute);
+
       expect(mountedRoutes(app)).toEqual(expected);
     });
 
@@ -316,6 +342,7 @@ describe('Role and ownership access matrix', () => {
 
         expect(response.status).toBe(status);
         expectNoSecret(response.body);
+
         expectAccountManagementBody(
           method,
           path,
@@ -324,27 +351,34 @@ describe('Role and ownership access matrix', () => {
           response.body,
           users,
         );
+
         if (path === '/api/v1/auth/refresh') {
           expect(response.body.message).toBe('Invalid refresh token');
         } else if (status === 401) {
           expect(response.body.message).toBe('Unauthorized');
         }
+
         if (status === 403) expect(response.body.message).toBe('Forbidden');
         if (status === 404) expect(response.body.message).toBe(notFound);
 
         if (path === '/api/v1' && status === 200) {
           expect(response.text).toBe('Hello World!');
         }
+
         if (path === '/api/v1/auth/logout' && status === 201) {
           expect(response.body.message).toBe('Logged out successfully');
         }
+
         if (path === '/api/v1/me' && status === 200 && actor !== 'anonymous') {
           expectOwnProfile(response.body, users[actor]);
+
           const payload = JSON.stringify(response.body);
           expect(payload).not.toContain(otherCustomer.email);
+
           for (const role of ROLES) {
-            if (role !== actor)
+            if (role !== actor) {
               expect(payload).not.toContain(users[role].email);
+            }
           }
         }
       },
@@ -355,9 +389,15 @@ describe('Role and ownership access matrix', () => {
     it.each(ROLES)(
       '%s keeps their own profile when the query names someone else',
       async (role) => {
-        const response = await call(role, 'GET', '/api/v1/me', undefined, {
-          id: otherCustomer.id.toString(),
-        });
+        const response = await call(
+          ('' + role) as Role,
+          'GET',
+          '/api/v1/me',
+          undefined,
+          {
+            id: otherCustomer.id.toString(),
+          },
+        );
 
         expect(response.status).toBe(200);
         expectOwnProfile(response.body, users[role]);
@@ -415,11 +455,14 @@ describe('Role and ownership access matrix', () => {
     ] satisfies ObjectRoute[])(
       '$label returns the owner and staff, and hides it from the other customer',
       async (route) => {
+        const successStatus = route.label === 'confirmation' ? 200 : 501;
+
         const strangerDenied = await callAs(
           otherToken,
           route.method,
           route.ownerUrl,
         );
+
         expect(strangerDenied.status).toBe(404);
         expect(strangerDenied.body.message).toBe(route.denial);
         expectNoPerson(strangerDenied.body, users.CUSTOMER);
@@ -429,6 +472,7 @@ describe('Role and ownership access matrix', () => {
           route.method,
           route.otherUrl,
         );
+
         expect(ownerDenied.status).toBe(404);
         expect(ownerDenied.body.message).toBe(route.denial);
         expectNoPerson(ownerDenied.body, otherCustomer);
@@ -438,18 +482,24 @@ describe('Role and ownership access matrix', () => {
           route.method,
           route.ownerUrl,
         );
-        expect(ownerAllowed.status).toBe(501);
+
+        expect(ownerAllowed.status).toBe(successStatus);
         expectNoPerson(ownerAllowed.body, otherCustomer);
 
         const anonymous = await call('anonymous', route.method, route.ownerUrl);
+
         expect(anonymous.status).toBe(401);
         expectNoPerson(anonymous.body, users.CUSTOMER);
 
         for (const role of ['ADMIN', 'RECEPTIONIST'] as const) {
           const response = await call(role, route.method, route.ownerUrl);
+
           expect(response.status).toBe(
-            route.readers.some((reader) => reader === role) ? 501 : 403,
+            route.readers.some((reader) => reader === role)
+              ? successStatus
+              : 403,
           );
+
           expectNoPerson(response.body, users.CUSTOMER);
           expectNoPerson(response.body, otherCustomer);
         }
@@ -467,6 +517,7 @@ describe('Role and ownership access matrix', () => {
 
     expect(createdStaff.status).toBe(201);
     expectNoSecret(createdStaff.body);
+
     expect(createdStaff.body).toMatchObject({
       fullName: 'Access Matrix Receptionist',
       email: 'access-matrix.receptionist@example.com',
@@ -476,12 +527,14 @@ describe('Role and ownership access matrix', () => {
     });
 
     const staffId = createdStaff.body.id as string;
+
     const updatedStaff = await call(
       'ADMIN',
       'PATCH',
       `/api/v1/admin/staff/${staffId}`,
       { fullName: 'Updated Access Matrix Receptionist' },
     );
+
     expect(updatedStaff.status).toBe(200);
     expect(updatedStaff.body).toMatchObject({
       id: staffId,
@@ -495,11 +548,13 @@ describe('Role and ownership access matrix', () => {
       `/api/v1/admin/staff/${staffId}/reset-password`,
       { password: 'Replacement@123' },
     );
+
     expect(resetStaffPassword.status).toBe(201);
     expect(resetStaffPassword.body).toMatchObject({
       id: staffId,
       mustResetPw: true,
     });
+
     expectNoSecret(resetStaffPassword.body);
 
     const updatedCustomer = await call(
@@ -508,27 +563,13 @@ describe('Role and ownership access matrix', () => {
       `/api/v1/admin/customers/${users.CUSTOMER.id.toString()}`,
       { isActive: false },
     );
+
     expect(updatedCustomer.status).toBe(200);
     expect(updatedCustomer.body).toMatchObject({
       id: users.CUSTOMER.id.toString(),
       role: 'CUSTOMER',
       isActive: false,
     });
-
-    const resetCustomerPassword = await call(
-      'ADMIN',
-      'POST',
-      `/api/v1/admin/customers/${users.CUSTOMER.id.toString()}/reset-password`,
-      { password: 'Replacement@123' },
-    );
-    expect(resetCustomerPassword.status).toBe(201);
-    expect(resetCustomerPassword.body).toMatchObject({
-      id: users.CUSTOMER.id.toString(),
-      role: 'CUSTOMER',
-      isActive: false,
-      mustResetPw: true,
-    });
-    expectNoSecret(resetCustomerPassword.body);
   });
 
   async function accessToken(email: string, password: string): Promise<string> {
@@ -536,6 +577,7 @@ describe('Role and ownership access matrix', () => {
       .post('/api/v1/auth/login')
       .send({ email, password })
       .expect(200);
+
     return response.body.accessToken as string;
   }
 
@@ -561,9 +603,11 @@ describe('Role and ownership access matrix', () => {
       api(app)[
         method.toLowerCase() as 'get' | 'post' | 'put' | 'patch' | 'delete'
       ](path);
+
     if (token) request.set('Authorization', `Bearer ${token}`);
     if (query) request.query(query);
     if (body) request.send(body);
+
     return request;
   }
 });
@@ -580,12 +624,14 @@ function expectAccountManagementBody(
 
   if (method === 'GET' && path === '/api/v1/admin/staff' && status === 200) {
     const emails = accountEmails(body, 'staff');
+
     expect(emails).toEqual(
       expect.arrayContaining([
         accounts.ADMIN.email,
         accounts.RECEPTIONIST.email,
       ]),
     );
+
     expect(emails).not.toContain(accounts.CUSTOMER.email);
     return;
   }
@@ -596,6 +642,7 @@ function expectAccountManagementBody(
     status === 200
   ) {
     const emails = accountEmails(body, 'customers');
+
     expect(emails).toContain(accounts.CUSTOMER.email);
     expect(emails).not.toContain(accounts.ADMIN.email);
     expect(emails).not.toContain(accounts.RECEPTIONIST.email);
@@ -636,14 +683,17 @@ function accountEmails(body: unknown, key: 'staff' | 'customers'): string[] {
       summary: expect.objectContaining({ total: expect.any(Number) }),
     }),
   );
+
   const records = (body as Record<string, { email?: string }[]>)[key];
   return records.map((account) => account.email ?? '');
 }
 
 function validationMessages(body: unknown): string[] {
   expect(body).toMatchObject({ statusCode: 400 });
+
   const message = (body as { message?: unknown }).message;
   expect(Array.isArray(message)).toBe(true);
+
   return message as string[];
 }
 
@@ -662,6 +712,7 @@ async function seedOwnedRecords(
   const category = await prisma.roomCategory.create({
     data: { name: 'Access Matrix', nightlyPrice: '4000.00', capacity: 2 },
   });
+
   const [roomA, roomB] = await Promise.all([
     prisma.room.create({
       data: { number: '901', categoryId: category.id, floor: 9 },
@@ -696,6 +747,12 @@ function createStay(
       leadGuestMobile: guest.mobile ?? '01700000000',
       nightlyPrice: '4000.00',
       totalAmount: '4000.00',
+      payment: {
+        create: {
+          amount: '4000.00',
+          cardLast4: '4242',
+        },
+      },
       invoice: {
         create: {
           number: invoiceNumber,
@@ -716,13 +773,16 @@ function expectOwnProfile(body: unknown, user: Account): void {
     role: user.role,
     mustResetPw: false,
   });
+
   expectNoSecret(body);
 }
 
 function expectNoPerson(body: unknown, person: Account): void {
   const text = JSON.stringify(body);
+
   expect(text).not.toContain(person.email);
   expect(text).not.toContain(person.fullName);
+
   const mobile = person.mobile?.trim();
   if (mobile) expect(text).not.toContain(mobile);
 }
@@ -742,17 +802,20 @@ function mountedRoutes(app: TestApp): { method: string; path: string }[] {
   const expressApp = app.getHttpAdapter().getInstance() as {
     router?: { stack: RouteLayer[] };
   };
+
   const found: { method: string; path: string }[] = [];
 
   const visit = (stack: RouteLayer[], prefix: string) => {
     for (const layer of stack) {
       if (layer.route?.path && !layer.route.path.includes('*')) {
         const path = normalizePath(prefix + layer.route.path);
+
         for (const [method, enabled] of Object.entries(layer.route.methods)) {
           if (enabled && method !== 'head' && !method.startsWith('_')) {
             found.push({ method: method.toUpperCase(), path });
           }
         }
+
         continue;
       }
 
@@ -774,7 +837,10 @@ function byRoute(
 
 function normalizePath(path: string): string {
   const collapsed = path.replace(/\/{2,}/g, '/');
-  if (collapsed.length > 1 && collapsed.endsWith('/'))
+
+  if (collapsed.length > 1 && collapsed.endsWith('/')) {
     return collapsed.slice(0, -1);
+  }
+
   return collapsed || '/';
 }

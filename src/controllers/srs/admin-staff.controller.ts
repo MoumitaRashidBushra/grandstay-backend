@@ -79,17 +79,4 @@ export class AdminCustomersController {
   ) {
     return this.staffService.updateCustomer(id, body, request.user.sub);
   }
-
-  @Post(':id/reset-password')
-  resetCustomerPassword(
-    @Param('id') id: string,
-    @Body() body: ResetPasswordDto,
-    @Req() request: AuthenticatedRequest,
-  ) {
-    return this.staffService.resetTemporaryPassword(
-      id,
-      body.password,
-      request.user.sub,
-    );
-  }
 }
