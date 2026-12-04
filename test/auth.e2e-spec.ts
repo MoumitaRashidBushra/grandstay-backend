@@ -16,7 +16,9 @@ describe('Authentication regression', () => {
 
   beforeAll(async () => {
     app = await createTestApp((builder) =>
-      builder.overrideGuard(ThrottlerGuard).useValue({ canActivate: () => true }),
+      builder
+        .overrideGuard(ThrottlerGuard)
+        .useValue({ canActivate: () => true }),
     );
   });
 
@@ -98,7 +100,9 @@ describe('Authentication regression', () => {
         expectNoSecret(response.body);
       }
 
-      const stored = await prisma.user.findUnique({ where: { id: customer.id } });
+      const stored = await prisma.user.findUnique({
+        where: { id: customer.id },
+      });
       expect(stored?.failedLogins).toBe(0);
     });
 
@@ -114,10 +118,11 @@ describe('Authentication regression', () => {
       expect(response.body.message).toBe('Invalid email or password');
       expectNoSecret(response.body);
 
-      const stored = await prisma.user.findUnique({ where: { id: customer.id } });
+      const stored = await prisma.user.findUnique({
+        where: { id: customer.id },
+      });
       expect(stored?.failedLogins).toBe(1);
     });
-
 
     it('tells a deactivated user the account is inactive after the correct password', async () => {
       const customer = await createCustomer({ isActive: false });
@@ -159,7 +164,10 @@ describe('Authentication regression', () => {
 
       expect(response.status).toBe(200);
       const payload = JSON.parse(
-        Buffer.from(response.body.accessToken.split('.')[1], 'base64url').toString(),
+        Buffer.from(
+          response.body.accessToken.split('.')[1],
+          'base64url',
+        ).toString(),
       );
       expect(payload.role).toBe('CUSTOMER');
       expect(payload.sub).toBe(customer.id.toString());
@@ -179,7 +187,9 @@ describe('Authentication regression', () => {
       });
       expect(stored).not.toBeNull();
       expect(stored?.tokenHash).not.toBe(raw);
-      expect(stored!.expiresAt.getTime()).toBeGreaterThan(Date.now() + 6 * 24 * 60 * 60 * 1000);
+      expect(stored!.expiresAt.getTime()).toBeGreaterThan(
+        Date.now() + 6 * 24 * 60 * 60 * 1000,
+      );
     });
 
     it('revokes the refresh token on logout', async () => {
@@ -200,6 +210,86 @@ describe('Authentication regression', () => {
         .post('/api/v1/auth/refresh')
         .set('Cookie', `refreshToken=${refreshToken}`);
       expect(refresh.status).toBe(401);
+    });
+
+    it('rejects access tokens from every tab after logout', async () => {
+      const admin = await createAdmin();
+      const login = await api(app)
+        .post('/api/v1/auth/login')
+        .send({ email: admin.email, password: admin.password })
+        .expect(200);
+      const firstAccessToken = login.body.accessToken as string;
+      const firstRefresh = cookieValue(setCookie(login, 'refreshToken'));
+
+      const rotated = await api(app)
+        .post('/api/v1/auth/refresh')
+        .set('Cookie', `refreshToken=${firstRefresh}`)
+        .expect(201);
+      const secondAccessToken = rotated.body.accessToken as string;
+      const secondRefresh = cookieValue(setCookie(rotated, 'refreshToken'));
+
+      await api(app)
+        .get('/api/v1/me')
+        .set('Authorization', `Bearer ${firstAccessToken}`)
+        .expect(200);
+      await api(app)
+        .get('/api/v1/me')
+        .set('Authorization', `Bearer ${secondAccessToken}`)
+        .expect(200);
+
+      await api(app)
+        .post('/api/v1/auth/logout')
+        .set('Cookie', `refreshToken=${secondRefresh}`)
+        .expect(201);
+
+      await api(app)
+        .get('/api/v1/me')
+        .set('Authorization', `Bearer ${firstAccessToken}`)
+        .expect(401);
+      await api(app)
+        .get('/api/v1/me')
+        .set('Authorization', `Bearer ${secondAccessToken}`)
+        .expect(401);
+
+      const created = await api(app)
+        .post('/api/v1/admin/staff')
+        .set('Authorization', `Bearer ${firstAccessToken}`)
+        .send({
+          fullName: 'Leftover Admin Session',
+          email: 'leftover.admin.session@example.com',
+          mobile: '01712345678',
+          password: 'Password@123',
+        });
+      expect(created.status).toBe(401);
+    });
+
+    it('does not revoke a different login when one session logs out', async () => {
+      const admin = await createAdmin();
+      const first = await api(app)
+        .post('/api/v1/auth/login')
+        .send({ email: admin.email, password: admin.password })
+        .expect(200);
+      const second = await api(app)
+        .post('/api/v1/auth/login')
+        .send({ email: admin.email, password: admin.password })
+        .expect(200);
+
+      await api(app)
+        .post('/api/v1/auth/logout')
+        .set(
+          'Cookie',
+          `refreshToken=${cookieValue(setCookie(second, 'refreshToken'))}`,
+        )
+        .expect(201);
+
+      await api(app)
+        .get('/api/v1/me')
+        .set('Authorization', `Bearer ${first.body.accessToken}`)
+        .expect(200);
+      await api(app)
+        .get('/api/v1/me')
+        .set('Authorization', `Bearer ${second.body.accessToken}`)
+        .expect(401);
     });
 
     it('rotates a refresh token and rejects reuse of the old one', async () => {
@@ -315,7 +405,9 @@ describe('Authentication regression', () => {
         .send({ email: customer.email, password: 'wrong-password' })
         .expect(401);
 
-      const stored = await prisma.user.findUnique({ where: { id: customer.id } });
+      const stored = await prisma.user.findUnique({
+        where: { id: customer.id },
+      });
       expect(stored?.failedLogins).toBe(1);
       expect(stored?.lockedUntil).toBeNull();
     });
@@ -334,10 +426,12 @@ describe('Authentication regression', () => {
 
     it('returns 429 on the 11th login from the same client within a minute', async () => {
       for (let attempt = 0; attempt < 10; attempt += 1) {
-        const response = await api(limited).post('/api/v1/auth/login').send({
-          email: `nobody${attempt}@example.com`,
-          password: 'Password@123',
-        });
+        const response = await api(limited)
+          .post('/api/v1/auth/login')
+          .send({
+            email: `nobody${attempt}@example.com`,
+            password: 'Password@123',
+          });
         expect(response.status).toBe(401);
       }
 
@@ -373,7 +467,9 @@ describe('Authentication regression', () => {
       const stored = await prisma.user.findUnique({
         where: { email: 'rahim@example.com' },
       });
-      expect(stored?.passwordHash.startsWith('$argon2id$v=19$m=19456,t=2,p=1$')).toBe(true);
+      expect(
+        stored?.passwordHash.startsWith('$argon2id$v=19$m=19456,t=2,p=1$'),
+      ).toBe(true);
       expect(stored?.passwordHash).not.toContain('Str0ng!Pass');
 
       await api(app)
@@ -383,7 +479,10 @@ describe('Authentication regression', () => {
     });
 
     it('returns 409 EMAIL_TAKEN when the email is already registered', async () => {
-      await api(app).post('/api/v1/auth/register').send(registration()).expect(201);
+      await api(app)
+        .post('/api/v1/auth/register')
+        .send(registration())
+        .expect(201);
 
       const duplicate = await api(app)
         .post('/api/v1/auth/register')
@@ -398,7 +497,9 @@ describe('Authentication regression', () => {
       for (const role of ['RECEPTIONIST', 'ADMIN']) {
         const response = await api(app)
           .post('/api/v1/auth/register')
-          .send(registration({ email: `${role.toLowerCase()}@example.com`, role }));
+          .send(
+            registration({ email: `${role.toLowerCase()}@example.com`, role }),
+          );
 
         expect(response.status).toBe(422);
         expect(JSON.stringify(response.body)).toContain('role');
@@ -604,7 +705,9 @@ function registration(overrides: Record<string, string> = {}) {
 }
 
 function expectNoSecret(body: unknown): void {
-  expect(JSON.stringify(body)).not.toMatch(/passwordHash|password_hash|\$argon2|\$2[aby]\$/i);
+  expect(JSON.stringify(body)).not.toMatch(
+    /passwordHash|password_hash|\$argon2|\$2[aby]\$/i,
+  );
 }
 
 function setCookie(response: Response, name: string): string {
@@ -622,4 +725,3 @@ function cookieValue(cookie: string): string {
 function sha256(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
-

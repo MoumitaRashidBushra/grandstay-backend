@@ -16,6 +16,7 @@ import { LoginDto } from '../../dto/login.dto.js';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { Public } from '../../auth/decorators/public.decorator.js';
 import { HttpCode, HttpStatus } from '@nestjs/common';
+import { allowedBrowserOrigin } from '../../cors-origin.js';
 
 function refreshCookieOptions() {
   const isVercel = process.env.VERCEL === '1';
@@ -123,9 +124,8 @@ export class AuthController {
   }
 
   private assertAllowedOrigin(req: Request): void {
-    const requestOrigin = req.headers?.origin;
-    const allowedOrigin =
-      process.env.CORS_ORIGIN ?? 'http://localhost:5173';
+    const requestOrigin = req.headers?.origin?.replace(/\/+$/, '');
+    const allowedOrigin = allowedBrowserOrigin();
 
     if (requestOrigin && requestOrigin !== allowedOrigin) {
       throw new ForbiddenException('Invalid request origin');
