@@ -22,7 +22,7 @@ The application uses the NestJS framework with Prisma ORM and PostgreSQL.
 
 ### Prerequisites
 
-- Node.js 22.12+ (Node.js 24.x is also supported)
+- Node.js 24.9+ (the Jest suite loads ESM packages such as fontkit; the API also runs on Node.js 22.12+)
 - npm
 - PostgreSQL 16+
 - Docker Desktop (recommended for local PostgreSQL setup)
