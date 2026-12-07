@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 
 import { AuthController } from './auth.controller.js';
@@ -28,7 +28,13 @@ describe('AuthController', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    // Vitest loads .env. Pin the origin so a trailing slash there cannot fail these tests.
+    vi.stubEnv('CORS_ORIGIN', 'http://localhost:5173');
     controller = new AuthController(authServiceMock as never);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   describe('login', () => {
@@ -75,6 +81,19 @@ describe('AuthController', () => {
       } finally {
         vi.unstubAllEnvs();
       }
+    });
+
+    it('accepts the browser origin when CORS_ORIGIN has a trailing slash', async () => {
+      vi.stubEnv('CORS_ORIGIN', 'http://localhost:5173/');
+      authServiceMock.login.mockResolvedValue({
+        accessToken: 'access',
+        refreshToken: 'refresh',
+        user: { id: '1' },
+      });
+
+      await expect(
+        controller.login(request, dto, resMock as never),
+      ).resolves.toEqual({ accessToken: 'access', user: { id: '1' } });
     });
 
     it('rejects login requests from an untrusted origin', async () => {
