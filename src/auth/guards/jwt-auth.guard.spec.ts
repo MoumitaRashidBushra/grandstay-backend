@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { jest } from '@jest/globals';
 import {
   ForbiddenException,
   UnauthorizedException,
@@ -9,14 +9,14 @@ import { JwtAuthGuard } from './jwt-auth.guard.js';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator.js';
 
 describe('JwtAuthGuard', () => {
-  const jwtMock = { verifyAsync: vi.fn() };
-  const reflectorMock = { getAllAndOverride: vi.fn() };
+  const jwtMock = { verifyAsync: jest.fn() };
+  const reflectorMock = { getAllAndOverride: jest.fn() };
   const handler = () => undefined;
   class TestClass {}
 
   const prismaMock = {
-    user: { findUnique: vi.fn() },
-    refreshToken: { findFirst: vi.fn() },
+    user: { findUnique: jest.fn() },
+    refreshToken: { findFirst: jest.fn() },
   };
 
   let guard: JwtAuthGuard;
@@ -33,7 +33,7 @@ describe('JwtAuthGuard', () => {
   });
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    jest.clearAllMocks();
     reflectorMock.getAllAndOverride.mockReturnValue(false);
     prismaMock.user.findUnique.mockResolvedValue({
       id: 1n,

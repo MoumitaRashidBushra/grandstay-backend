@@ -1,5 +1,5 @@
+import { jest } from '@jest/globals';
 import { NotImplementedException } from '@nestjs/common';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SettingsService } from '../../services/settings/settings.service.js';
 
@@ -22,18 +22,18 @@ describe('SettingsController', () => {
   };
 
   let settingsService: {
-    getSettings: ReturnType<typeof vi.fn>;
-    updateSettings: ReturnType<typeof vi.fn>;
+    getSettings: ReturnType<typeof jest.fn>;
+    updateSettings: ReturnType<typeof jest.fn>;
   };
 
   let controller: SettingsController;
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    jest.clearAllMocks();
 
     settingsService = {
-      getSettings: vi.fn(),
-      updateSettings: vi.fn(),
+      getSettings: jest.fn(),
+      updateSettings: jest.fn(),
     };
 
     controller = new SettingsController(
@@ -47,7 +47,7 @@ describe('SettingsController', () => {
 
     await expect(controller.getSettings()).resolves.toEqual(settings);
 
-    expect(settingsService.getSettings).toHaveBeenCalledOnce();
+    expect(settingsService.getSettings).toHaveBeenCalledTimes(1);
   });
 
   // Verifies that the controller forwards update data to the service.

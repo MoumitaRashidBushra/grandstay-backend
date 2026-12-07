@@ -22,7 +22,7 @@ The application uses the NestJS framework with Prisma ORM and PostgreSQL.
 
 ### Prerequisites
 
-- Node.js 22.12+ (Node.js 24.x is also supported)
+- Node.js 24.9+ (the Jest suite loads ESM packages such as fontkit; the API also runs on Node.js 22.12+)
 - npm
 - PostgreSQL 16+
 - Docker Desktop (recommended for local PostgreSQL setup)
@@ -365,7 +365,7 @@ npm run test:auth
 npm run test:access
 ```
 
-### API tests (Vitest + Supertest, real PostgreSQL)
+### API tests (Jest + Supertest, real PostgreSQL)
 
 API tests live in `test/**/*.e2e-spec.ts` and use PostgreSQL with a dedicated `grandstay_test` schema.
 

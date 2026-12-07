@@ -1,7 +1,7 @@
-import { describe, it, expect, vi } from 'vitest';
+import { jest } from '@jest/globals';
 import { NotImplementedException } from '@nestjs/common';
 
-vi.mock('@prisma/client', () => ({
+jest.unstable_mockModule('@prisma/client', () => ({
   UserRole: {
     ADMIN: 'ADMIN',
     RECEPTIONIST: 'RECEPTIONIST',
@@ -9,10 +9,9 @@ vi.mock('@prisma/client', () => ({
   },
 }));
 
-import {
-  AdminRoomsController,
-  AdminReportsController,
-} from './admin.controller.js';
+const { AdminRoomsController, AdminReportsController } = await import(
+  './admin.controller.js'
+);
 
 const rooms = new AdminRoomsController();
 const reports = new AdminReportsController();

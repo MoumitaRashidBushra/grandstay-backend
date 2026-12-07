@@ -1,14 +1,14 @@
-import { describe, it, expect, vi } from 'vitest';
+import { jest } from '@jest/globals';
 
 // Replace PrismaClient so no generated client or database is needed.
-vi.mock('@prisma/client', () => ({
+jest.unstable_mockModule('@prisma/client', () => ({
   PrismaClient: class {
-    $connect = vi.fn().mockResolvedValue(undefined);
-    $disconnect = vi.fn().mockResolvedValue(undefined);
+    $connect = jest.fn().mockResolvedValue(undefined);
+    $disconnect = jest.fn().mockResolvedValue(undefined);
   },
 }));
 
-import { PrismaService } from './prisma.service.js';
+const { PrismaService } = await import('./prisma.service.js');
 
 describe('PrismaService', () => {
   it('connects on module init', async () => {

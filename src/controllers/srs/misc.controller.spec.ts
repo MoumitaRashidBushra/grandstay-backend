@@ -1,7 +1,7 @@
+import { jest } from '@jest/globals';
 import { ServiceUnavailableException } from '@nestjs/common';
-import { beforeEach, describe, it, expect, vi } from 'vitest';
 
-vi.mock('@prisma/client', () => ({
+jest.unstable_mockModule('@prisma/client', () => ({
   PrismaClient: class PrismaClient {},
   UserRole: {
     ADMIN: 'ADMIN',
@@ -10,14 +10,14 @@ vi.mock('@prisma/client', () => ({
   },
 }));
 
-import { HealthController } from './misc.controller.js';
+const { HealthController } = await import('./misc.controller.js');
 
 describe('misc controllers', () => {
-  const prismaMock = { $queryRaw: vi.fn() };
+  const prismaMock = { $queryRaw: jest.fn() };
   let controller: HealthController;
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    jest.clearAllMocks();
     controller = new HealthController(prismaMock as never);
   });
 
@@ -36,7 +36,7 @@ describe('misc controllers', () => {
       endpoint: 'ready',
     });
 
-    expect(prismaMock.$queryRaw).toHaveBeenCalledOnce();
+    expect(prismaMock.$queryRaw).toHaveBeenCalledTimes(1);
   });
 
   it('returns service unavailable when the database cannot be reached', async () => {

@@ -1,4 +1,4 @@
-import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { jest } from '@jest/globals';
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
 
 import { RolesGuard } from './roles.guard.js';
@@ -9,7 +9,7 @@ describe('RolesGuard', () => {
   const handler = () => undefined;
   class TestClass {}
 
-  const reflectorMock = { getAllAndOverride: vi.fn() };
+  const reflectorMock = { getAllAndOverride: jest.fn() };
   const guard = new RolesGuard(reflectorMock as never);
 
   const makeContext = (user?: { role: string }) =>
@@ -20,7 +20,7 @@ describe('RolesGuard', () => {
     }) as unknown as ExecutionContext;
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    jest.clearAllMocks();
   });
 
   const setMetadata = (metadata: { isPublic?: boolean; roles?: unknown }) => {

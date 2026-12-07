@@ -1,7 +1,12 @@
 import { execSync } from 'node:child_process';
 
 import { PrismaClient } from '@prisma/client';
-import { loadTestEnvironment } from './load-test-env.js';
+
+// Jest runs this file through Node's TypeScript loader, which does not apply
+// the .js -> .ts module map used for the rest of the suite.
+const { loadTestEnvironment } = await import(
+  new URL('./load-test-env.ts', import.meta.url).href
+);
 
 // Runs once before the API suite: confines migrations to the isolated test schema.
 export default async function globalSetup(): Promise<void> {

@@ -1,12 +1,12 @@
+import { jest } from '@jest/globals';
 import {
   ForbiddenException,
   NotFoundException,
   NotImplementedException,
   StreamableFile,
 } from '@nestjs/common';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@prisma/client', () => ({
+jest.unstable_mockModule('@prisma/client', () => ({
   UserRole: {
     ADMIN: 'ADMIN',
     RECEPTIONIST: 'RECEPTIONIST',
@@ -15,17 +15,17 @@ vi.mock('@prisma/client', () => ({
   PrismaClient: class {},
 }));
 
-import { BookingsController } from './bookings.controller.js';
+const { BookingsController } = await import('./bookings.controller.js');
 
 describe('BookingsController', () => {
   const prismaMock = {
     booking: {
-      findUnique: vi.fn(),
+      findUnique: jest.fn(),
     },
   };
 
   const confirmationServiceMock = {
-    generateConfirmationPdf: vi.fn(),
+    generateConfirmationPdf: jest.fn(),
   };
 
   let controller: BookingsController;
@@ -34,7 +34,7 @@ describe('BookingsController', () => {
     ({ user: { role, sub, email: 'a@b.c' } }) as never;
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    jest.clearAllMocks();
 
     controller = new BookingsController(
       prismaMock as never,
@@ -104,7 +104,7 @@ describe('BookingsController', () => {
 
   describe('getConfirmation', () => {
     const response = {
-      setHeader: vi.fn(),
+      setHeader: jest.fn(),
     };
 
     beforeEach(() => {

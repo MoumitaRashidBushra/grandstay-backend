@@ -1,11 +1,11 @@
-import { describe, it, expect, vi } from 'vitest';
+import { jest } from '@jest/globals';
 import { NotImplementedException } from '@nestjs/common';
 
-vi.mock('@prisma/client', () => ({
+jest.unstable_mockModule('@prisma/client', () => ({
   UserRole: { ADMIN: 'ADMIN', RECEPTIONIST: 'RECEPTIONIST', CUSTOMER: 'CUSTOMER' },
 }));
 
-import { DeskController } from './desk.controller.js';
+const { DeskController } = await import('./desk.controller.js');
 
 const desk = new DeskController();
 
