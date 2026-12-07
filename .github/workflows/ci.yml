@@ -40,8 +40,8 @@ jobs:
       - name: Run lint
         run: npm run lint
 
-      # Unit tests only (vitest default config); e2e tests are excluded.
-      # Fails if coverage drops below the NFR-OPS-03 thresholds in vitest.config.ts.
+      # Unit tests only (Jest default config); e2e tests are excluded.
+      # Fails if coverage drops below the NFR-OPS-03 thresholds in jest.config.cjs.
       - name: Run unit tests with coverage gate
         run: npm run test:cov
 

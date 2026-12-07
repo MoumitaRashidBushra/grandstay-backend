@@ -365,7 +365,7 @@ npm run test:auth
 npm run test:access
 ```
 
-### API tests (Vitest + Supertest, real PostgreSQL)
+### API tests (Jest + Supertest, real PostgreSQL)
 
 API tests live in `test/**/*.e2e-spec.ts` and use PostgreSQL with a dedicated `grandstay_test` schema.
 

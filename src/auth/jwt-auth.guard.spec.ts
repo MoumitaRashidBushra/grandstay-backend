@@ -1,6 +1,6 @@
+import { jest } from '@jest/globals';
 import { UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { describe, expect, it, vi } from 'vitest';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 
@@ -22,27 +22,27 @@ describe('JwtAuthGuard', () => {
   function guardWith(verify: JwtService['verifyAsync'], found = user) {
     const jwtService = { verifyAsync: verify } as JwtService;
     const prisma = {
-      user: { findUnique: vi.fn().mockResolvedValue(found) },
+      user: { findUnique: jest.fn().mockResolvedValue(found) },
     } as unknown as PrismaService;
     return new JwtAuthGuard(jwtService, prisma);
   }
 
   it('rejects a missing token', async () => {
     const { context } = contextFor();
-    const guard = guardWith(vi.fn());
+    const guard = guardWith(jest.fn());
     await expect(guard.canActivate(context)).rejects.toThrow(UnauthorizedException);
   });
 
   it('rejects an invalid token', async () => {
     const { context } = contextFor('Bearer bad');
-    const guard = guardWith(vi.fn().mockRejectedValue(new Error('bad signature')));
+    const guard = guardWith(jest.fn().mockRejectedValue(new Error('bad signature')));
     await expect(guard.canActivate(context)).rejects.toThrow(UnauthorizedException);
   });
 
   it('rejects an inactive user', async () => {
     const { context } = contextFor('Bearer token');
     const guard = guardWith(
-      vi.fn().mockResolvedValue({ sub: '1' }),
+      jest.fn().mockResolvedValue({ sub: '1' }),
       { ...user, isActive: false },
     );
     await expect(guard.canActivate(context)).rejects.toThrow(UnauthorizedException);
@@ -50,7 +50,7 @@ describe('JwtAuthGuard', () => {
 
   it('attaches the active user', async () => {
     const { request, context } = contextFor('Bearer token');
-    const guard = guardWith(vi.fn().mockResolvedValue({ sub: '1' }));
+    const guard = guardWith(jest.fn().mockResolvedValue({ sub: '1' }));
     await expect(guard.canActivate(context)).resolves.toBe(true);
     expect(request.user).toEqual(user);
   });

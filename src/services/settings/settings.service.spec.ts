@@ -1,5 +1,5 @@
+import { jest } from '@jest/globals';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SettingsService } from './settings.service.js';
 
@@ -27,20 +27,20 @@ describe('SettingsService', () => {
 
   let prisma: {
     hotelSettings: {
-      findUnique: ReturnType<typeof vi.fn>;
-      upsert: ReturnType<typeof vi.fn>;
+      findUnique: ReturnType<typeof jest.fn>;
+      upsert: ReturnType<typeof jest.fn>;
     };
   };
 
   let service: SettingsService;
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    jest.clearAllMocks();
 
     prisma = {
       hotelSettings: {
-        findUnique: vi.fn(),
-        upsert: vi.fn(),
+        findUnique: jest.fn(),
+        upsert: jest.fn(),
       },
     };
 

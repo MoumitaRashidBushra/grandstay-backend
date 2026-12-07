@@ -1,5 +1,4 @@
 // src/auth/decorators/roles.decorator.spec.ts
-import { describe, it, expect } from 'vitest';
 import { Roles, ROLES_KEY } from './roles.decorator.js';
 
 describe('Roles decorator', () => {

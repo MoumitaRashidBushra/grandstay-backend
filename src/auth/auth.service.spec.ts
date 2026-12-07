@@ -1,20 +1,20 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { jest } from '@jest/globals';
 import { UnauthorizedException } from '@nestjs/common';
-import * as argon2 from 'argon2';
+import type { JwtService } from '@nestjs/jwt';
+import type { PrismaService } from '../prisma/prisma.service.js';
 
-import {
+jest.unstable_mockModule('argon2', () => ({
+  verify: jest.fn(),
+  hash: jest.fn().mockResolvedValue('argon-hash'),
+  argon2id: 2,
+}));
+
+const argon2 = await import('argon2');
+const {
   AccountInactiveException,
   AccountLockedException,
   AuthService,
-} from '../services/auth/auth.service.js';
-import { PrismaService } from '../prisma/prisma.service.js';
-import { JwtService } from '@nestjs/jwt';
-
-vi.mock('argon2', () => ({
-  verify: vi.fn(),
-  hash: vi.fn().mockResolvedValue('argon-hash'),
-  argon2id: 2,
-}));
+} = await import('../services/auth/auth.service.js');
 
 describe('AuthService', () => {
   let authService: AuthService;
@@ -36,24 +36,24 @@ describe('AuthService', () => {
   };
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    jest.clearAllMocks();
 
     prisma = {
       user: {
-        findUnique: vi.fn(),
-        update: vi.fn(),
+        findUnique: jest.fn(),
+        update: jest.fn(),
       },
       refreshToken: {
-        create: vi.fn(),
-        findUnique: vi.fn(),
-        updateMany: vi.fn(),
+        create: jest.fn(),
+        findUnique: jest.fn(),
+        updateMany: jest.fn(),
       },
-      $executeRaw: vi.fn(),
-      $transaction: vi.fn(),
+      $executeRaw: jest.fn(),
+      $transaction: jest.fn(),
     };
 
     jwtService = {
-      signAsync: vi.fn().mockResolvedValue('mock-access-token'),
+      signAsync: jest.fn().mockResolvedValue('mock-access-token'),
     };
 
     authService = new AuthService(
@@ -65,7 +65,7 @@ describe('AuthService', () => {
   describe('login', () => {
     it('should successfully log in an active user', async () => {
       prisma.user.findUnique.mockResolvedValue(mockUser);
-      vi.mocked(argon2.verify).mockResolvedValue(true);
+      jest.mocked(argon2.verify).mockResolvedValue(true);
       prisma.user.update.mockResolvedValue({});
       prisma.refreshToken.create.mockResolvedValue({});
 
@@ -122,7 +122,7 @@ describe('AuthService', () => {
         ...mockUser,
         isActive: false,
       });
-      vi.mocked(argon2.verify).mockResolvedValue(true);
+      jest.mocked(argon2.verify).mockResolvedValue(true);
 
       await expect(
         authService.login({
@@ -138,7 +138,7 @@ describe('AuthService', () => {
         ...mockUser,
         isActive: false,
       });
-      vi.mocked(argon2.verify).mockResolvedValue(false);
+      jest.mocked(argon2.verify).mockResolvedValue(false);
 
       await expect(
         authService.login({
@@ -165,7 +165,7 @@ describe('AuthService', () => {
 
     it('should record a failed login when the password is incorrect', async () => {
       prisma.user.findUnique.mockResolvedValue(mockUser);
-      vi.mocked(argon2.verify).mockResolvedValue(false);
+      jest.mocked(argon2.verify).mockResolvedValue(false);
 
       await expect(
         authService.login({
@@ -179,7 +179,7 @@ describe('AuthService', () => {
 
     it('should record a failed login if password verification throws', async () => {
       prisma.user.findUnique.mockResolvedValue(mockUser);
-      vi.mocked(argon2.verify).mockRejectedValue(
+      jest.mocked(argon2.verify).mockRejectedValue(
         new Error('Verification failed'),
       );
 
@@ -263,8 +263,8 @@ describe('AuthService', () => {
 
       const tx = {
         refreshToken: {
-          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-          create: vi.fn().mockResolvedValue({}),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          create: jest.fn().mockResolvedValue({}),
         },
       };
 
@@ -301,8 +301,8 @@ describe('AuthService', () => {
 
       const tx = {
         refreshToken: {
-          updateMany: vi.fn().mockResolvedValue({ count: 0 }),
-          create: vi.fn(),
+          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+          create: jest.fn(),
         },
       };
 

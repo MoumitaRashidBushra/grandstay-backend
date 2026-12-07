@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals';
 import {
   BadRequestException,
   ConflictException,
@@ -5,15 +6,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
-import * as argon2 from 'argon2';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { StaffService } from './staff.service.js';
-
-vi.mock('argon2', () => ({
-  hash: vi.fn(),
+jest.unstable_mockModule('argon2', () => ({
+  hash: jest.fn(),
   argon2id: 2,
 }));
+
+const argon2 = await import('argon2');
+const { StaffService } = await import('./staff.service.js');
 
 describe('StaffService', () => {
   const createdAt = new Date('2026-11-25T00:00:00.000Z');
@@ -42,35 +42,35 @@ describe('StaffService', () => {
 
   let prisma: {
     user: {
-      findMany: ReturnType<typeof vi.fn>;
-      findUnique: ReturnType<typeof vi.fn>;
-      create: ReturnType<typeof vi.fn>;
-      count: ReturnType<typeof vi.fn>;
-      update: ReturnType<typeof vi.fn>;
+      findMany: ReturnType<typeof jest.fn>;
+      findUnique: ReturnType<typeof jest.fn>;
+      create: ReturnType<typeof jest.fn>;
+      count: ReturnType<typeof jest.fn>;
+      update: ReturnType<typeof jest.fn>;
     };
     refreshToken: {
-      updateMany: ReturnType<typeof vi.fn>;
+      updateMany: ReturnType<typeof jest.fn>;
     };
-    $transaction: ReturnType<typeof vi.fn>;
+    $transaction: ReturnType<typeof jest.fn>;
   };
   let service: StaffService;
 
   beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(argon2.hash).mockResolvedValue('argon-hash');
+    jest.clearAllMocks();
+    jest.mocked(argon2.hash).mockResolvedValue('argon-hash');
 
     prisma = {
       user: {
-        findMany: vi.fn(),
-        findUnique: vi.fn(),
-        create: vi.fn(),
-        count: vi.fn(),
-        update: vi.fn(),
+        findMany: jest.fn(),
+        findUnique: jest.fn(),
+        create: jest.fn(),
+        count: jest.fn(),
+        update: jest.fn(),
       },
       refreshToken: {
-        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
-      $transaction: vi.fn(async (callback) => callback(prisma)),
+      $transaction: jest.fn(async (callback) => callback(prisma)),
     };
 
     service = new StaffService(prisma as never);

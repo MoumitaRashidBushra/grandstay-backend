@@ -1,8 +1,8 @@
+import { jest } from '@jest/globals';
 import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 import pdfmake from 'pdfmake/js/index.js';
 
 import { BookingConfirmationService } from './booking-confirmation.service.js';
@@ -10,10 +10,10 @@ import { BookingConfirmationService } from './booking-confirmation.service.js';
 describe('BookingConfirmationService', () => {
   const prismaMock = {
     booking: {
-      findUnique: vi.fn(),
+      findUnique: jest.fn(),
     },
     hotelSettings: {
-      findUnique: vi.fn(),
+      findUnique: jest.fn(),
     },
   };
 
@@ -58,12 +58,12 @@ describe('BookingConfirmationService', () => {
   };
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    jest.clearAllMocks();
     service = new BookingConfirmationService(prismaMock as never);
   });
 
   afterEach(() => {
-    vi.restoreAllMocks();
+    jest.restoreAllMocks();
   });
 
   it('generates a valid PDF confirmation for a staff member', async () => {
@@ -110,8 +110,8 @@ describe('BookingConfirmationService', () => {
   it('includes configured hotel times and payment status in the PDF', async () => {
     prismaMock.booking.findUnique.mockResolvedValue(bookingFixture);
     prismaMock.hotelSettings.findUnique.mockResolvedValue(settingsFixture);
-    const createPdf = vi.spyOn(pdfmake, 'createPdf').mockReturnValue({
-      getBuffer: vi.fn().mockResolvedValue(Buffer.from('%PDF-test')),
+    const createPdf = jest.spyOn(pdfmake, 'createPdf').mockReturnValue({
+      getBuffer: jest.fn().mockResolvedValue(Buffer.from('%PDF-test')),
     });
 
     await service.generateConfirmationPdf('GST20261130001');

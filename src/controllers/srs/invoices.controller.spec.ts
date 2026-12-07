@@ -1,30 +1,26 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { jest } from '@jest/globals';
 import {
   ForbiddenException,
   NotFoundException,
   NotImplementedException,
 } from '@nestjs/common';
 
-vi.mock('@prisma/client', () => ({
+jest.unstable_mockModule('@prisma/client', () => ({
   UserRole: { ADMIN: 'ADMIN', RECEPTIONIST: 'RECEPTIONIST', CUSTOMER: 'CUSTOMER' },
   PrismaClient: class {},
 }));
 
-// vi.mock('@prisma/client', () => ({
-//   UserRole: { ADMIN: 'ADMIN', RECEPTIONIST: 'RECEPTIONIST', CUSTOMER: 'CUSTOMER' },
-// }));
-
-import { InvoicesController } from './invoices.controller.js';
+const { InvoicesController } = await import('./invoices.controller.js');
 
 describe('InvoicesController', () => {
-  const prismaMock = { invoice: { findUnique: vi.fn() } };
+  const prismaMock = { invoice: { findUnique: jest.fn() } };
   let controller: InvoicesController;
 
   const reqFor = (role: string, sub = '5') =>
     ({ user: { role, sub, email: 'a@b.c' } }) as never;
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    jest.clearAllMocks();
     controller = new InvoicesController(prismaMock as never);
   });
 

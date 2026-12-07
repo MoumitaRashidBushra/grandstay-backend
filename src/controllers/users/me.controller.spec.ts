@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { jest } from '@jest/globals';
 import { NotFoundException } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 
@@ -6,13 +6,13 @@ import { ROLES_KEY } from '../../auth/decorators/roles.decorator.js';
 import { MeController } from './me.controller.js';
 
 describe('MeController', () => {
-  const prismaMock = { user: { findUnique: vi.fn() } };
+  const prismaMock = { user: { findUnique: jest.fn() } };
   let controller: MeController;
 
   const request = { user: { sub: '42' } } as never;
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    jest.clearAllMocks();
     controller = new MeController(prismaMock as never, {} as never);
   });
 
