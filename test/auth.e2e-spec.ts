@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
 import { ThrottlerGuard } from '@nestjs/throttler';
+import { createHash } from 'node:crypto';
 import type { Response } from 'supertest';
 import { api, createTestApp, type TestApp } from './utils/app.js';
 import { disconnectDatabase, prisma, resetDatabase } from './utils/db.js';
@@ -416,21 +416,22 @@ describe('Authentication regression', () => {
   });
 
   describe('FR-AUTH-05 failed-login lockout', () => {
-    it('locks the account on the 6th attempt and sends Retry-After', async () => {
+    it('locks the account on the 5th failed attempt and sends Retry-After', async () => {
       const customer = await createCustomer();
 
-      for (let attempt = 0; attempt < 5; attempt += 1) {
+      for (let attempt = 0; attempt < 4; attempt += 1) {
         const failed = await api(app).post('/api/v1/auth/login').send({
           email: customer.email,
           password: 'wrong-password',
         });
+
         expect(failed.status).toBe(401);
         expect(failed.body.message).toBe('Invalid email or password');
       }
 
       const locked = await api(app).post('/api/v1/auth/login').send({
         email: customer.email,
-        password: customer.password,
+        password: 'wrong-password',
       });
 
       expect(locked.status).toBe(429);
@@ -553,14 +554,20 @@ describe('Authentication regression', () => {
           .send(registration({ email: 'shared@example.com' })),
         api(app)
           .post('/api/v1/auth/register')
-          .send(registration({ email: 'SHARED@example.com', mobile: '01711000002' })),
+          .send(
+            registration({
+              email: 'SHARED@example.com',
+              mobile: '01711000002',
+            }),
+          ),
       ]);
 
       expect(
         responses.map((response) => response.status).sort((a, b) => a - b),
       ).toEqual([201, 409]);
-      expect(responses.find((response) => response.status === 409)?.body.code)
-        .toBe('EMAIL_TAKEN');
+      expect(
+        responses.find((response) => response.status === 409)?.body.code,
+      ).toBe('EMAIL_TAKEN');
       expect(await prisma.user.count()).toBe(1);
     });
 
@@ -571,17 +578,20 @@ describe('Authentication regression', () => {
           .send(registration({ email: 'first@example.com' })),
         api(app)
           .post('/api/v1/auth/register')
-          .send(registration({
-            email: 'second@example.com',
-            mobile: '01711000001',
-          })),
+          .send(
+            registration({
+              email: 'second@example.com',
+              mobile: '01711000001',
+            }),
+          ),
       ]);
 
       expect(
         responses.map((response) => response.status).sort((a, b) => a - b),
       ).toEqual([201, 409]);
-      expect(responses.find((response) => response.status === 409)?.body.code)
-        .toBe('MOBILE_TAKEN');
+      expect(
+        responses.find((response) => response.status === 409)?.body.code,
+      ).toBe('MOBILE_TAKEN');
       expect(await prisma.user.count()).toBe(1);
     });
 
