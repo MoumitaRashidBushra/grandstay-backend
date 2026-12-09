@@ -30,8 +30,8 @@ function normalizeEmail({ value }: { value: unknown }): unknown {
 export class CreateStaffDto {
   @Transform(trimString)
   @IsString()
-  @MinLength(1)
-  @MaxLength(120)
+  @MinLength(3)
+  @MaxLength(50)
   fullName!: string;
 
   @Transform(normalizeEmail)
@@ -57,8 +57,8 @@ export class UpdateStaffDto {
   @IsOptional()
   @Transform(trimString)
   @IsString()
-  @MinLength(1)
-  @MaxLength(120)
+  @MinLength(3)
+  @MaxLength(50)
   fullName?: string;
 
   @IsOptional()

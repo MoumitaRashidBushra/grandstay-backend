@@ -43,6 +43,7 @@ describe('StaffService', () => {
   let prisma: {
     user: {
       findMany: ReturnType<typeof vi.fn>;
+      findFirst: ReturnType<typeof vi.fn>;
       findUnique: ReturnType<typeof vi.fn>;
       create: ReturnType<typeof vi.fn>;
       count: ReturnType<typeof vi.fn>;
@@ -62,6 +63,7 @@ describe('StaffService', () => {
     prisma = {
       user: {
         findMany: vi.fn(),
+        findFirst: vi.fn(),
         findUnique: vi.fn(),
         create: vi.fn(),
         count: vi.fn(),
@@ -166,6 +168,39 @@ describe('StaffService', () => {
         password: 'Password@123',
       }),
     ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('rejects a mobile number already used before creating an account', async () => {
+    prisma.user.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: BigInt(1) });
+
+    await expect(
+      service.create({
+        fullName: 'Rubina Akter',
+        email: 'new-receptionist@example.com',
+        mobile: '01722000001',
+        password: 'Password@123',
+      }),
+    ).rejects.toThrow('A user with this mobile already exists');
+
+    expect(prisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects a mobile number already used by another account', async () => {
+    prisma.user.create.mockRejectedValue({
+      code: 'P2002',
+      meta: { target: ['mobile'] },
+    });
+
+    await expect(
+      service.create({
+        fullName: 'Rubina Akter',
+        email: 'reception1@grandstay.example',
+        mobile: '01722000001',
+        password: 'Password@123',
+      }),
+    ).rejects.toThrow('A user with this mobile already exists');
   });
 
   it('rethrows unexpected create failures', async () => {

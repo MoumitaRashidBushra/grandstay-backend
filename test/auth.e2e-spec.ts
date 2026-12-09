@@ -353,6 +353,59 @@ describe('Authentication regression', () => {
       expectNoSecret(me.body);
     });
 
+    it('lets customers and staff update their own name and unique mobile only', async () => {
+      const customer = await createCustomer();
+      const anotherCustomer = await createCustomer();
+      const customerToken = await tokenFor(customer.email, customer.password);
+
+      const updatedCustomer = await api(app)
+        .patch('/api/v1/me')
+        .set('Authorization', `Bearer ${customerToken}`)
+        .send({
+          fullName: 'Updated Customer',
+          mobile: '01811111111',
+          email: 'changed@example.com',
+          role: 'ADMIN',
+        })
+        .expect(200);
+
+      expect(updatedCustomer.body).toMatchObject({
+        fullName: 'Updated Customer',
+        email: customer.email,
+        mobile: '01811111111',
+        role: 'CUSTOMER',
+      });
+
+      const duplicateMobile = await api(app)
+        .patch('/api/v1/me')
+        .set('Authorization', `Bearer ${customerToken}`)
+        .send({ mobile: anotherCustomer.mobile });
+
+      expect(duplicateMobile.status).toBe(409);
+      expect(duplicateMobile.body.code).toBe('MOBILE_TAKEN');
+      expect(
+        (await prisma.user.findUnique({ where: { id: customer.id } }))?.mobile,
+      ).toBe('01811111111');
+
+      const staff = await createReceptionist();
+      const staffToken = await tokenFor(staff.email, staff.password);
+      const updatedStaff = await api(app)
+        .patch('/api/v1/me')
+        .set('Authorization', `Bearer ${staffToken}`)
+        .send({
+          fullName: 'Updated Staff',
+          mobile: '01922222222',
+        })
+        .expect(200);
+
+      expect(updatedStaff.body).toMatchObject({
+        fullName: 'Updated Staff',
+        email: staff.email,
+        mobile: '01922222222',
+        role: 'RECEPTIONIST',
+      });
+    });
+
     it('requires a valid access token', async () => {
       await api(app).get('/api/v1/me').expect(401);
       await api(app)
@@ -491,6 +544,98 @@ describe('Authentication regression', () => {
       expect(duplicate.status).toBe(409);
       expect(duplicate.body.code).toBe('EMAIL_TAKEN');
       expect(await prisma.user.count()).toBe(1);
+    });
+
+    it('allows only one of two concurrent registrations with the same email', async () => {
+      const responses = await Promise.all([
+        api(app)
+          .post('/api/v1/auth/register')
+          .send(registration({ email: 'shared@example.com' })),
+        api(app)
+          .post('/api/v1/auth/register')
+          .send(registration({ email: 'SHARED@example.com', mobile: '01711000002' })),
+      ]);
+
+      expect(
+        responses.map((response) => response.status).sort((a, b) => a - b),
+      ).toEqual([201, 409]);
+      expect(responses.find((response) => response.status === 409)?.body.code)
+        .toBe('EMAIL_TAKEN');
+      expect(await prisma.user.count()).toBe(1);
+    });
+
+    it('allows only one of two concurrent registrations with the same mobile', async () => {
+      const responses = await Promise.all([
+        api(app)
+          .post('/api/v1/auth/register')
+          .send(registration({ email: 'first@example.com' })),
+        api(app)
+          .post('/api/v1/auth/register')
+          .send(registration({
+            email: 'second@example.com',
+            mobile: '01711000001',
+          })),
+      ]);
+
+      expect(
+        responses.map((response) => response.status).sort((a, b) => a - b),
+      ).toEqual([201, 409]);
+      expect(responses.find((response) => response.status === 409)?.body.code)
+        .toBe('MOBILE_TAKEN');
+      expect(await prisma.user.count()).toBe(1);
+    });
+
+    it('prevents customer and staff accounts from reusing a mobile number', async () => {
+      const admin = await createAdmin();
+      const adminToken = await tokenFor(admin.email, admin.password);
+
+      await api(app)
+        .post('/api/v1/auth/register')
+        .send(
+          registration({
+            email: 'customer-mobile@example.com',
+            mobile: '01711000002',
+          }),
+        )
+        .expect(201);
+
+      const duplicateStaff = await api(app)
+        .post('/api/v1/admin/staff')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          fullName: 'Staff Member',
+          email: 'staff-mobile@example.com',
+          mobile: '01711000002',
+          password: 'TempPass1',
+        });
+
+      expect(duplicateStaff.status).toBe(409);
+      expect(duplicateStaff.body.message).toBe(
+        'A user with this mobile already exists',
+      );
+
+      await api(app)
+        .post('/api/v1/admin/staff')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          fullName: 'Another Staff',
+          email: 'another-staff@example.com',
+          mobile: '01711000003',
+          password: 'TempPass1',
+        })
+        .expect(201);
+
+      const duplicateCustomer = await api(app)
+        .post('/api/v1/auth/register')
+        .send(
+          registration({
+            email: 'another-customer@example.com',
+            mobile: '01711000003',
+          }),
+        );
+
+      expect(duplicateCustomer.status).toBe(409);
+      expect(duplicateCustomer.body.code).toBe('MOBILE_TAKEN');
     });
 
     it('rejects self-registration with a staff role', async () => {

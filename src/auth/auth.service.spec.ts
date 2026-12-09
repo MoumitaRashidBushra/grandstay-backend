@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+﻿import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UnauthorizedException } from '@nestjs/common';
 import * as argon2 from 'argon2';
 
@@ -41,6 +41,7 @@ describe('AuthService', () => {
     prisma = {
       user: {
         findUnique: vi.fn(),
+        create: vi.fn(),
         update: vi.fn(),
       },
       refreshToken: {
@@ -60,6 +61,53 @@ describe('AuthService', () => {
       prisma as PrismaService,
       jwtService as JwtService,
     );
+  });
+
+  describe('register', () => {
+    const registration = {
+      fullName: 'Test Customer',
+      email: 'customer@example.com',
+      mobile: '01712345678',
+      password: 'Password123',
+    };
+
+    it('rejects an email that is already registered before hashing or creating', async () => {
+      prisma.user.findUnique.mockResolvedValueOnce({ id: BigInt(1) });
+
+      await expect(authService.register(registration)).rejects.toMatchObject({
+        response: {
+          code: 'EMAIL_TAKEN',
+          message: 'Email is already registered',
+        },
+      });
+
+      expect(prisma.user.findUnique).toHaveBeenCalledWith({
+        where: { email: registration.email },
+        select: { id: true },
+      });
+      expect(argon2.hash).not.toHaveBeenCalled();
+      expect(prisma.user.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects a mobile number already used by another account', async () => {
+      prisma.user.findUnique
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: BigInt(2) });
+
+      await expect(authService.register(registration)).rejects.toMatchObject({
+        response: {
+          code: 'MOBILE_TAKEN',
+          message: 'Mobile number is already registered',
+        },
+      });
+
+      expect(prisma.user.findUnique).toHaveBeenNthCalledWith(2, {
+        where: { mobile: registration.mobile },
+        select: { id: true },
+      });
+      expect(argon2.hash).not.toHaveBeenCalled();
+      expect(prisma.user.create).not.toHaveBeenCalled();
+    });
   });
 
   describe('login', () => {
@@ -149,7 +197,7 @@ describe('AuthService', () => {
       expect(prisma.$executeRaw).toHaveBeenCalled();
     });
 
-    it('should reject a currently locked account', async () => {
+    it('should reject a currently locked account even when the password is correct', async () => {
       prisma.user.findUnique.mockResolvedValue({
         ...mockUser,
         lockedUntil: new Date(Date.now() + 60000),
@@ -158,9 +206,33 @@ describe('AuthService', () => {
       await expect(
         authService.login({
           email: mockUser.email,
-          password: 'password',
+          password: 'correct-password',
         }),
       ).rejects.toThrow(AccountLockedException);
+
+      // Password verification must not run while the account is locked.
+      expect(argon2.verify).not.toHaveBeenCalled();
+    });
+
+    it('should lock the account immediately when the fifth failed attempt is recorded', async () => {
+      const lockedUntil = new Date(Date.now() + 15 * 60 * 1000);
+
+      // First lookup returns the user; second lookup returns the updated lock status.
+      prisma.user.findUnique
+        .mockResolvedValueOnce(mockUser)
+        .mockResolvedValueOnce({ lockedUntil });
+
+      vi.mocked(argon2.verify).mockResolvedValue(false);
+
+      await expect(
+        authService.login({
+          email: mockUser.email,
+          password: 'wrong-password',
+        }),
+      ).rejects.toThrow(AccountLockedException);
+
+      expect(prisma.$executeRaw).toHaveBeenCalled();
+      expect(prisma.user.findUnique).toHaveBeenCalledTimes(2);
     });
 
     it('should record a failed login when the password is incorrect', async () => {
@@ -357,3 +429,4 @@ describe('AuthService', () => {
     });
   });
 });
+

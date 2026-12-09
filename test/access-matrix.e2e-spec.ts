@@ -107,6 +107,12 @@ const ENDPOINTS: Endpoint[] = [
     expect: { anonymous: 401, ADMIN: 200, RECEPTIONIST: 200, CUSTOMER: 200 },
   },
   {
+    method: 'PATCH',
+    path: '/api/v1/me',
+    body: {},
+    expect: { anonymous: 401, ADMIN: 400, RECEPTIONIST: 400, CUSTOMER: 400 },
+  },
+  {
     method: 'POST',
     path: '/api/v1/me/password',
     body: {},

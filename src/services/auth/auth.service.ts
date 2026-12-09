@@ -1,4 +1,4 @@
-import {
+﻿import {
   BadRequestException,
   ConflictException,
   HttpException,
@@ -17,6 +17,7 @@ import { ChangePasswordDto } from '../../dto/change-password.dto.js';
 import { LoginDto } from '../../dto/login.dto.js';
 import { RegisterDto } from '../../dto/register.dto.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { getUserUniqueViolationField } from '../../prisma/unique-user-violation.js';
 
 const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -119,6 +120,33 @@ export class AuthService {
     `;
   }
 
+// Returns the current lock status of an account without exposing user information.
+  async getLockStatus(
+    email: string,
+  ): Promise<{ isLocked: boolean; retryAfterSeconds: number }> {
+    // Normalize the email to match the login lookup behavior.
+    const normalizedEmail = email.trim().toLowerCase();
+
+    // Retrieve only the lock expiry time from the database.
+    const user = await this.prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      select: { lockedUntil: true },
+    });
+
+    // Return the same unlocked response when the email does not exist.
+    const lockedUntil = user?.lockedUntil?.getTime() ?? 0;
+
+    // Calculate the remaining lock duration using the server clock.
+    const retryAfterSeconds = Math.max(
+      0,
+      Math.ceil((lockedUntil - Date.now()) / 1000),
+    );
+
+    return {
+      isLocked: retryAfterSeconds > 0,
+      retryAfterSeconds,
+    };
+  }
   async login(loginDto: LoginDto) {
     const email = loginDto.email.trim().toLowerCase();
 
@@ -157,6 +185,24 @@ export class AuthService {
     // Record an unsuccessful login attempt.
     if (!passwordIsValid) {
       await this.recordFailedLogin(user.id);
+
+      // Check whether this failed attempt has triggered the account lock.
+      const updatedUser = await this.prisma.user.findUnique({
+        where: { id: user.id },
+        select: { lockedUntil: true },
+      });
+
+      const lockedUntil = updatedUser?.lockedUntil;
+      const retryAfterSeconds = lockedUntil
+        ? Math.max(
+            0,
+            Math.ceil((lockedUntil.getTime() - Date.now()) / 1000),
+          )
+        : 0;
+
+      if (retryAfterSeconds > 0) {
+        throw new AccountLockedException(retryAfterSeconds);
+      }
 
       throw new UnauthorizedException('Invalid email or password');
     }
@@ -287,13 +333,38 @@ export class AuthService {
       });
     }
 
+    const email = dto.email.trim().toLowerCase();
+    const existingEmail = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true },
+    });
+    if (existingEmail) {
+      throw new ConflictException({
+        statusCode: 409,
+        code: 'EMAIL_TAKEN',
+        message: 'Email is already registered',
+      });
+    }
+
+    const existingMobile = await this.prisma.user.findUnique({
+      where: { mobile: dto.mobile },
+      select: { id: true },
+    });
+    if (existingMobile) {
+      throw new ConflictException({
+        statusCode: 409,
+        code: 'MOBILE_TAKEN',
+        message: 'Mobile number is already registered',
+      });
+    }
+
     const passwordHash = await this.hashPassword(dto.password);
 
     try {
       const user = await this.prisma.user.create({
         data: {
           fullName: dto.fullName.trim(),
-          email: dto.email.trim().toLowerCase(),
+          email,
           mobile: dto.mobile,
           passwordHash,
           role: UserRole.CUSTOMER,
@@ -316,7 +387,15 @@ export class AuthService {
         id: user.id.toString(),
       };
     } catch (error) {
-      if (this.isUniqueViolation(error)) {
+      const uniqueField = getUserUniqueViolationField(error);
+      if (uniqueField === 'mobile') {
+        throw new ConflictException({
+          statusCode: 409,
+          code: 'MOBILE_TAKEN',
+          message: 'Mobile number is already registered',
+        });
+      }
+      if (uniqueField !== null) {
         throw new ConflictException({
           statusCode: 409,
           code: 'EMAIL_TAKEN',
@@ -417,14 +496,6 @@ export class AuthService {
     }
   }
 
-  private isUniqueViolation(error: unknown): boolean {
-    return (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      (error as { code?: string }).code === 'P2002'
-    );
-  }
 }
 
 //randomBytes(64) creates a cryptographically random refresh token.
@@ -436,3 +507,6 @@ export class AuthService {
 //refresh() checks the token's existence, expiry, revocation status, and user account status.
 
 //$transaction() ensures the old token is revoked and its replacement is stored together. If the old token has already been used, the second request is rejected.
+
+
+
