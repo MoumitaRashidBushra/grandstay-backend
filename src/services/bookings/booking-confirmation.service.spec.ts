@@ -3,9 +3,18 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import pdfmake from 'pdfmake/js/index.js';
+jest.unstable_mockModule('pdfmake/js/index.js', () => ({
+  default: {
+    setFonts: jest.fn(),
+    createPdf: jest.fn(() => ({
+      getBuffer: jest.fn().mockResolvedValue(Buffer.from('%PDF-test')),
+    })),
+  },
+}));
 
-import { BookingConfirmationService } from './booking-confirmation.service.js';
+const { default: pdfmake } = await import('pdfmake/js/index.js');
+
+const { BookingConfirmationService } = await import('./booking-confirmation.service.js');
 
 describe('BookingConfirmationService', () => {
   const prismaMock = {
