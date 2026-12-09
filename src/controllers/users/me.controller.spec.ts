@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, jest, beforeEach } from '@jest/globals';
 import {
   BadRequestException,
   ConflictException,
@@ -11,14 +11,14 @@ import { MeController } from './me.controller.js';
 
 describe('MeController', () => {
   const prismaMock = {
-    user: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
+    user: { findFirst: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
   };
   let controller: MeController;
 
   const request = { user: { sub: '42' } } as never;
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    jest.clearAllMocks();
     controller = new MeController(prismaMock as never, {} as never);
   });
 

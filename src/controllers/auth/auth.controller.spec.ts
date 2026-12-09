@@ -1,20 +1,29 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { jest } from '@jest/globals';
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 
-import { AuthController } from './auth.controller.js';
 import { AccountLockedException } from '../../services/auth/auth.service.js';
+
+// Jest loads @nestjs/throttler through require(), which cycles back into the
+// ESM build of @nestjs/common. These tests construct the controller directly,
+// so the rate-limit decorators only need to exist.
+jest.unstable_mockModule('@nestjs/throttler', () => ({
+  Throttle: () => () => undefined,
+  ThrottlerGuard: class ThrottlerGuard {},
+}));
+
+const { AuthController } = await import('./auth.controller.js');
 
 describe('AuthController', () => {
   const authServiceMock = {
-    login: vi.fn(),
-    refresh: vi.fn(),
-    logout: vi.fn(),
+    login: jest.fn(),
+    refresh: jest.fn(),
+    logout: jest.fn(),
   };
 
   const resMock = {
-    cookie: vi.fn(),
-    setHeader: vi.fn(),
-    clearCookie: vi.fn(),
+    cookie: jest.fn(),
+    setHeader: jest.fn(),
+    clearCookie: jest.fn(),
   };
 
   const cookieOptions = {
@@ -26,15 +35,28 @@ describe('AuthController', () => {
 
   let controller: AuthController;
 
+  const originalEnv = {
+    CORS_ORIGIN: process.env.CORS_ORIGIN,
+    VERCEL: process.env.VERCEL,
+  };
+
+  function restoreEnv(): void {
+    for (const key of ['CORS_ORIGIN', 'VERCEL'] as const) {
+      const value = originalEnv[key];
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+
   beforeEach(() => {
-    vi.clearAllMocks();
-    // Vitest loads .env. Pin the origin so a trailing slash there cannot fail these tests.
-    vi.stubEnv('CORS_ORIGIN', 'http://localhost:5173');
+    jest.clearAllMocks();
+    // Pin the origin so a trailing slash in the environment cannot fail these tests.
+    process.env.CORS_ORIGIN = 'http://localhost:5173';
     controller = new AuthController(authServiceMock as never);
   });
 
   afterEach(() => {
-    vi.unstubAllEnvs();
+    restoreEnv();
   });
 
   describe('login', () => {
@@ -60,7 +82,7 @@ describe('AuthController', () => {
     });
 
     it('sets a secure cross-site cookie on Vercel', async () => {
-      vi.stubEnv('VERCEL', '1');
+      process.env.VERCEL = '1';
       try {
         authServiceMock.login.mockResolvedValue({
           accessToken: 'access',
@@ -79,12 +101,12 @@ describe('AuthController', () => {
           }),
         );
       } finally {
-        vi.unstubAllEnvs();
+        restoreEnv();
       }
     });
 
     it('accepts the browser origin when CORS_ORIGIN has a trailing slash', async () => {
-      vi.stubEnv('CORS_ORIGIN', 'http://localhost:5173/');
+      process.env.CORS_ORIGIN = 'http://localhost:5173/';
       authServiceMock.login.mockResolvedValue({
         accessToken: 'access',
         refreshToken: 'refresh',

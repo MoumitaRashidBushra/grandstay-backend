@@ -1,6 +1,5 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { describe, expect, it } from 'vitest';
 
 import { ChangePasswordDto } from './change-password.dto.js';
 import { RegisterDto } from './register.dto.js';

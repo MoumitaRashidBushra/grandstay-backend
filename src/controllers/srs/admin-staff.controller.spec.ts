@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { jest } from '@jest/globals';
 import { UserRole } from '@prisma/client';
 
 import { ROLES_KEY } from '../../auth/decorators/roles.decorator.js';
@@ -6,9 +6,9 @@ import { AdminStaffController } from './admin-staff.controller.js';
 
 describe('AdminStaffController', () => {
   const staffService = {
-    list: vi.fn().mockResolvedValue({ staff: [] }),
-    create: vi.fn().mockResolvedValue({ id: '4' }),
-    update: vi.fn().mockResolvedValue({ id: '4' }),
+    list: jest.fn().mockResolvedValue({ staff: [] }),
+    create: jest.fn().mockResolvedValue({ id: '4' }),
+    update: jest.fn().mockResolvedValue({ id: '4' }),
   };
   const controller = new AdminStaffController(staffService as never);
 
