@@ -9,7 +9,7 @@ describe('UpdateMyProfileDto', () => {
     return validate(plainToInstance(UpdateMyProfileDto, value));
   }
 
-  it('trims and validates fullName between 3 and 50 characters', async () => {
+  it('trims and validates fullName between 3 and 120 characters', async () => {
     const valid = plainToInstance(UpdateMyProfileDto, {
       fullName: '  Jane Doe  ',
     });
@@ -17,10 +17,10 @@ describe('UpdateMyProfileDto', () => {
     expect(valid.fullName).toBe('Jane Doe');
     await expect(getErrors({ fullName: 'ab' })).resolves.not.toHaveLength(0);
     await expect(
-      getErrors({ fullName: 'A'.repeat(51) }),
+      getErrors({ fullName: 'A'.repeat(121) }),
     ).resolves.not.toHaveLength(0);
     await expect(
-      getErrors({ fullName: 'A'.repeat(50) }),
+      getErrors({ fullName: 'A'.repeat(120) }),
     ).resolves.toHaveLength(0);
   });
 

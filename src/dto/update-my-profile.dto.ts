@@ -18,7 +18,7 @@ export class UpdateMyProfileDto {
   @Transform(trimString)
   @IsString()
   @MinLength(3)
-  @MaxLength(50)
+  @MaxLength(120)
   fullName?: string;
 
   @ValidateIf((_object, value) => value !== undefined)
