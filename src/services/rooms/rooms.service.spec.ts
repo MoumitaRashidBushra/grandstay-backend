@@ -1,9 +1,5 @@
 ﻿import { jest } from '@jest/globals';
-import {
-  BadRequestException,
-  ConflictException,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
 import { RoomsService } from './rooms.service.js';
@@ -80,10 +76,7 @@ describe('RoomsService', () => {
       transition: jest.fn(),
     };
 
-    service = new RoomsService(
-      prisma as never,
-      roomStatusService as never,
-    );
+    service = new RoomsService(prisma as never, roomStatusService as never);
   });
 
   it('lists rooms with the supplied filters and sorting', async () => {
@@ -192,10 +185,7 @@ describe('RoomsService', () => {
     prisma.roomCategory.findUnique.mockResolvedValue(null);
 
     await expect(
-      service.create(
-        { number: '101', categoryId: 99, floor: 1 },
-        '10',
-      ),
+      service.create({ number: '101', categoryId: 99, floor: 1 }, '10'),
     ).rejects.toBeInstanceOf(NotFoundException);
 
     expect(prisma.room.create).not.toHaveBeenCalled();
@@ -205,20 +195,14 @@ describe('RoomsService', () => {
     prisma.roomCategory.findUnique.mockResolvedValue(category);
 
     prisma.room.create.mockRejectedValue(
-      new Prisma.PrismaClientKnownRequestError(
-        'Unique constraint failed',
-        {
-          code: 'P2002',
-          clientVersion: '5.22.0',
-        },
-      ),
+      new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: '5.22.0',
+      }),
     );
 
     await expect(
-      service.create(
-        { number: '101', categoryId: 1, floor: 1 },
-        '10',
-      ),
+      service.create({ number: '101', categoryId: 1, floor: 1 }, '10'),
     ).rejects.toMatchObject({
       status: 409,
       response: expect.objectContaining({
@@ -228,9 +212,9 @@ describe('RoomsService', () => {
   });
 
   it('rejects an empty room update', async () => {
-    await expect(
-      service.update('1', {}, '10'),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.update('1', {}, '10')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
 
     expect(prisma.room.update).not.toHaveBeenCalled();
   });
@@ -262,11 +246,7 @@ describe('RoomsService', () => {
     prisma.room.update.mockResolvedValue(updatedRoom);
     prisma.auditLog.create.mockResolvedValue({});
 
-    const result = await service.update(
-      '1',
-      { number: '102', floor: 2 },
-      '10',
-    );
+    const result = await service.update('1', { number: '102', floor: 2 }, '10');
 
     expect(prisma.room.update).toHaveBeenCalledWith({
       where: { id: 1 },

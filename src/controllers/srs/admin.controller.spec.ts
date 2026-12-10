@@ -22,9 +22,8 @@ jest.unstable_mockModule('@prisma/client', () => ({
   },
 }));
 
-const { AdminRoomsController, AdminReportsController } = await import(
-  './admin.controller.js'
-);
+const { AdminRoomsController, AdminReportsController } =
+  await import('./admin.controller.js');
 
 describe('AdminRoomsController', () => {
   let roomsService: {
@@ -53,51 +52,51 @@ describe('AdminRoomsController', () => {
     rooms = new AdminRoomsController(roomsService as never);
   });
 
-  it('lists rooms through the service', () => {
+  it('lists rooms through the service', async () => {
     const query = { status: 'AVAILABLE' };
 
-    rooms.listRooms(query as never);
+    await rooms.listRooms(query as never);
 
     expect(roomsService.list).toHaveBeenCalledWith(query);
   });
 
-  it('gets a room by ID through the service', () => {
-    rooms.getRoom('1');
+  it('gets a room by ID through the service', async () => {
+    await rooms.getRoom('1');
 
     expect(roomsService.getById).toHaveBeenCalledWith('1');
   });
 
-  it('creates a room through the service', () => {
+  it('creates a room through the service', async () => {
     const dto = { number: '101', categoryId: 1, floor: 1 };
     const request = { user: { sub: '10' } };
 
-    rooms.createRoom(dto as never, request as never);
+    await rooms.createRoom(dto as never, request as never);
 
     expect(roomsService.create).toHaveBeenCalledWith(dto, '10');
   });
 
-  it('updates a room through the service', () => {
+  it('updates a room through the service', async () => {
     const dto = { floor: 2 };
     const request = { user: { sub: '10' } };
 
-    rooms.updateRoom('1', dto, request as never);
+    await rooms.updateRoom('1', dto, request as never);
 
     expect(roomsService.update).toHaveBeenCalledWith('1', dto, '10');
   });
 
-  it('retires a room through the service instead of deleting it', () => {
+  it('retires a room through the service instead of deleting it', async () => {
     const request = { user: { sub: '10' } };
 
-    rooms.deleteRoom('1', request as never);
+    await rooms.deleteRoom('1', request as never);
 
     expect(roomsService.retire).toHaveBeenCalledWith('1', '10');
   });
 
-  it('changes room status through the service', () => {
+  it('changes room status through the service', async () => {
     const dto = { status: 'MAINTENANCE', statusNote: 'Repair' };
     const request = { user: { sub: '10' } };
 
-    rooms.updateRoomStatus('1', dto as never, request as never);
+    await rooms.updateRoomStatus('1', dto as never, request as never);
 
     expect(roomsService.updateStatus).toHaveBeenCalledWith(
       '1',
@@ -112,14 +111,10 @@ describe('AdminReportsController', () => {
   const reports = new AdminReportsController();
 
   it('keeps reservation filters unimplemented', () => {
-    expect(() => reports.getReservations({})).toThrow(
-      NotImplementedException,
-    );
+    expect(() => reports.getReservations({})).toThrow(NotImplementedException);
   });
 
   it('keeps dashboard unimplemented', () => {
-    expect(() => reports.getDashboard({})).toThrow(
-      NotImplementedException,
-    );
+    expect(() => reports.getDashboard({})).toThrow(NotImplementedException);
   });
 });

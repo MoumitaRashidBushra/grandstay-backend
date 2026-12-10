@@ -78,14 +78,20 @@ const ENDPOINTS: Endpoint[] = [
     expect: allow(['ADMIN'], 200),
   },
 
+  // Room categories are publicly readable.
   { method: 'GET', path: '/api/v1/categories', expect: everyone(200) },
-  { method: 'GET', path: '/api/v1/categories/:id', expect: everyone(200) },
+  {
+    method: 'GET',
+    path: '/api/v1/categories/:id',
+    expect: everyone(400),
+  },
   {
     method: 'PATCH',
     path: '/api/v1/categories',
     body: {},
-    expect: allow(['ADMIN'], 501),
+    expect: allow(['ADMIN'], 400),
   },
+
   { method: 'GET', path: '/api/v1/availability', expect: everyone(200) },
   {
     method: 'POST',
@@ -158,35 +164,45 @@ const ENDPOINTS: Endpoint[] = [
     body: {},
     expect: allow(['ADMIN'], 400),
   },
-  { method: 'GET', path: '/api/v1/admin/rooms', expect: allow(['ADMIN'], 501) },
+
+  // Room management endpoints.
+  {
+    method: 'GET',
+    path: '/api/v1/admin/rooms',
+    expect: allow(['ADMIN'], 200),
+  },
   {
     method: 'POST',
     path: '/api/v1/admin/rooms',
     body: {},
-    expect: allow(['ADMIN'], 501),
+    expect: allow(['ADMIN'], 400),
   },
   {
     method: 'GET',
     path: '/api/v1/admin/rooms/:id',
-    expect: allow(['ADMIN'], 501),
+    expect: allow(['ADMIN'], 404),
+    notFound: 'Room not found',
   },
   {
     method: 'PATCH',
     path: '/api/v1/admin/rooms/:id',
     body: {},
-    expect: allow(['ADMIN'], 501),
+    expect: allow(['ADMIN'], 404),
+    notFound: 'Room not found',
   },
   {
     method: 'DELETE',
     path: '/api/v1/admin/rooms/:id',
-    expect: allow(['ADMIN'], 501),
+    expect: allow(['ADMIN'], 404),
+    notFound: 'Room not found',
   },
   {
     method: 'POST',
     path: '/api/v1/admin/rooms/:id/status',
     body: {},
-    expect: allow(['ADMIN'], 501),
+    expect: allow(['ADMIN'], 400),
   },
+
   {
     method: 'GET',
     path: '/api/v1/admin/reservations',

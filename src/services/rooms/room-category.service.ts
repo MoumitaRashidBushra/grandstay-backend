@@ -1,12 +1,12 @@
 import {
+  BadRequestException,
   Injectable,
   NotFoundException,
-  BadRequestException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
-import { PrismaService } from '../../prisma/prisma.service.js';
 import { UpdateRoomCategoryDto } from '../../dto/room-category.dto.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
 
 @Injectable()
 export class RoomCategoryService {
@@ -54,7 +54,9 @@ export class RoomCategoryService {
     const { categoryId, ...changes } = dto;
 
     if (Object.keys(changes).length === 0) {
-      throw new BadRequestException('At least one category field must be provided');
+      throw new BadRequestException(
+        'At least one category field must be provided',
+      );
     }
 
     const existing = await this.prisma.roomCategory.findUnique({
@@ -114,7 +116,7 @@ export class RoomCategoryService {
 
     const parsed = Number(id);
 
-    if (!Number.isSafeInteger(parsed)) {
+    if (!Number.isSafeInteger(parsed) || parsed > 32767) {
       throw new BadRequestException('Invalid category ID');
     }
 
