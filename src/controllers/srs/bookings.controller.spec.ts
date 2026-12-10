@@ -15,6 +15,14 @@ jest.unstable_mockModule('@prisma/client', () => ({
   PrismaClient: class {},
 }));
 
+jest.unstable_mockModule('pdfmake/js/index.js', () => ({
+  default: {
+    setFonts: jest.fn(),
+    createPdf: jest.fn(() => ({
+      getBuffer: jest.fn().mockResolvedValue(Buffer.from('%PDF-test')),
+    })),
+  },
+}));
 const { BookingsController } = await import('./bookings.controller.js');
 
 describe('BookingsController', () => {

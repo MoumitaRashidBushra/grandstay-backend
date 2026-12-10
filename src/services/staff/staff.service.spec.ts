@@ -1,11 +1,11 @@
-import { jest } from '@jest/globals';
-import {
+﻿import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 jest.unstable_mockModule('argon2', () => ({
   hash: jest.fn(),
@@ -43,6 +43,7 @@ describe('StaffService', () => {
   let prisma: {
     user: {
       findMany: ReturnType<typeof jest.fn>;
+      findFirst: ReturnType<typeof jest.fn>;
       findUnique: ReturnType<typeof jest.fn>;
       create: ReturnType<typeof jest.fn>;
       count: ReturnType<typeof jest.fn>;
@@ -62,6 +63,7 @@ describe('StaffService', () => {
     prisma = {
       user: {
         findMany: jest.fn(),
+        findFirst: jest.fn(),
         findUnique: jest.fn(),
         create: jest.fn(),
         count: jest.fn(),
@@ -166,6 +168,39 @@ describe('StaffService', () => {
         password: 'Password@123',
       }),
     ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('rejects a mobile number already used before creating an account', async () => {
+    prisma.user.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: BigInt(1) });
+
+    await expect(
+      service.create({
+        fullName: 'Rubina Akter',
+        email: 'new-receptionist@example.com',
+        mobile: '01722000001',
+        password: 'Password@123',
+      }),
+    ).rejects.toThrow('A user with this mobile already exists');
+
+    expect(prisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects a mobile number already used by another account', async () => {
+    prisma.user.create.mockRejectedValue({
+      code: 'P2002',
+      meta: { target: ['mobile'] },
+    });
+
+    await expect(
+      service.create({
+        fullName: 'Rubina Akter',
+        email: 'reception1@grandstay.example',
+        mobile: '01722000001',
+        password: 'Password@123',
+      }),
+    ).rejects.toThrow('A user with this mobile already exists');
   });
 
   it('rethrows unexpected create failures', async () => {
@@ -334,3 +369,5 @@ describe('StaffService', () => {
     ).rejects.toThrow('db down');
   });
 });
+
+

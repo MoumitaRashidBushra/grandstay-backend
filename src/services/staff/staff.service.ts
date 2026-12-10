@@ -14,6 +14,7 @@ import {
   type UpdateStaffDto,
 } from '../../dto/staff.dto.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { getUserUniqueViolationField } from '../../prisma/unique-user-violation.js';
 
 const STAFF_ROLES = [UserRole.ADMIN, UserRole.RECEPTIONIST];
 
@@ -52,15 +53,6 @@ function toStaffAccount(user: StaffRecord): StaffAccount {
     mustResetPw: user.mustResetPw,
     createdAt: user.createdAt.toISOString(),
   };
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    (error as { code?: string }).code === 'P2002'
-  );
 }
 
 @Injectable()
@@ -106,6 +98,23 @@ export class StaffService {
   }
 
   async create(dto: CreateStaffDto): Promise<StaffAccount> {
+    const email = dto.email.trim().toLowerCase();
+    const existingEmail = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true },
+    });
+    if (existingEmail) {
+      throw new ConflictException('A user with this email already exists');
+    }
+
+    const existingMobile = await this.prisma.user.findUnique({
+      where: { mobile: dto.mobile },
+      select: { id: true },
+    });
+    if (existingMobile) {
+      throw new ConflictException('A user with this mobile already exists');
+    }
+
     const passwordHash = await argon2.hash(dto.password, {
       type: argon2.argon2id,
       memoryCost: 19456,
@@ -117,7 +126,7 @@ export class StaffService {
       const user = await this.prisma.user.create({
         data: {
           fullName: dto.fullName.trim(),
-          email: dto.email.trim().toLowerCase(),
+          email,
           mobile: dto.mobile,
           passwordHash,
           role: UserRole.RECEPTIONIST,
@@ -129,7 +138,11 @@ export class StaffService {
 
       return toStaffAccount(user);
     } catch (error) {
-      if (isUniqueViolation(error)) {
+      const uniqueField = getUserUniqueViolationField(error);
+      if (uniqueField === 'mobile') {
+        throw new ConflictException('A user with this mobile already exists');
+      }
+      if (uniqueField !== null) {
         throw new ConflictException('A user with this email already exists');
       }
 
@@ -182,6 +195,27 @@ export class StaffService {
       }
     }
 
+    if (dto.email !== undefined) {
+      const email = dto.email.trim().toLowerCase();
+      const existingEmail = await this.prisma.user.findFirst({
+        where: { email, id: { not: existing.id } },
+        select: { id: true },
+      });
+      if (existingEmail) {
+        throw new ConflictException('A user with this email already exists');
+      }
+    }
+
+    if (dto.mobile !== undefined) {
+      const existingMobile = await this.prisma.user.findFirst({
+        where: { mobile: dto.mobile, id: { not: existing.id } },
+        select: { id: true },
+      });
+      if (existingMobile) {
+        throw new ConflictException('A user with this mobile already exists');
+      }
+    }
+
     const accessChanged = dto.isActive === false && existing.isActive;
 
     try {
@@ -213,7 +247,11 @@ export class StaffService {
 
       return toStaffAccount(updated);
     } catch (error) {
-      if (isUniqueViolation(error)) {
+      const uniqueField = getUserUniqueViolationField(error);
+      if (uniqueField === 'mobile') {
+        throw new ConflictException('A user with this mobile already exists');
+      }
+      if (uniqueField !== null) {
         throw new ConflictException('A user with this email already exists');
       }
 

@@ -1,4 +1,4 @@
-// HTL-35.3 role and ownership access matrix.
+﻿// HTL-35.3 role and ownership access matrix.
 // NFR-SEC-03: every mounted route is called with no token and with each role.
 // NFR-SEC-04: a booking reference or invoice number returns another customer's
 // data to nobody. Profile reads follow the token subject.
@@ -95,6 +95,12 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     method: 'POST',
+    path: '/api/v1/auth/lock-status',
+    body: {},
+    expect: everyone(400),
+  },
+  {
+    method: 'POST',
     path: '/api/v1/auth/login',
     body: {},
     expect: everyone(400),
@@ -105,6 +111,12 @@ const ENDPOINTS: Endpoint[] = [
     method: 'GET',
     path: '/api/v1/me',
     expect: { anonymous: 401, ADMIN: 200, RECEPTIONIST: 200, CUSTOMER: 200 },
+  },
+  {
+    method: 'PATCH',
+    path: '/api/v1/me',
+    body: {},
+    expect: { anonymous: 401, ADMIN: 400, RECEPTIONIST: 400, CUSTOMER: 400 },
   },
   {
     method: 'POST',
