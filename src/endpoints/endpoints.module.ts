@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+﻿import { Module } from '@nestjs/common';
 
 import { AuthModule } from '../auth/auth.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
@@ -29,12 +29,22 @@ import {
 } from '../controllers/srs/misc.controller.js';
 
 import { BookingConfirmationService } from '../services/bookings/booking-confirmation.service.js';
+import { RoomCategoryService } from '../services/rooms/room-category.service.js';
+import { RoomStatusService } from '../services/rooms/room-status.service.js';
+import { RoomsService } from '../services/rooms/rooms.service.js';
 import { SettingsService } from '../services/settings/settings.service.js';
 import { StaffService } from '../services/staff/staff.service.js';
 
 @Module({
   imports: [PrismaModule, AuthModule],
-  providers: [StaffService, SettingsService, BookingConfirmationService],
+  providers: [
+    StaffService,
+    SettingsService,
+    BookingConfirmationService,
+    RoomCategoryService,
+    RoomsService,
+    RoomStatusService,
+  ],
   controllers: [
     SettingsController,
     CategoriesController,

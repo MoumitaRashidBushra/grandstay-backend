@@ -2,6 +2,19 @@ import { jest } from '@jest/globals';
 import { NotImplementedException } from '@nestjs/common';
 
 jest.unstable_mockModule('@prisma/client', () => ({
+  PrismaClient: class PrismaClient {},
+  Prisma: { JsonNull: null },
+  BookingStatus: {
+    CONFIRMED: 'CONFIRMED',
+    CHECKED_IN: 'CHECKED_IN',
+    CHECKED_OUT: 'CHECKED_OUT',
+    CANCELLED: 'CANCELLED',
+  },
+  RoomStatus: {
+    AVAILABLE: 'AVAILABLE',
+    MAINTENANCE: 'MAINTENANCE',
+    RETIRED: 'RETIRED',
+  },
   UserRole: {
     ADMIN: 'ADMIN',
     RECEPTIONIST: 'RECEPTIONIST',
@@ -13,22 +26,100 @@ const { AdminRoomsController, AdminReportsController } = await import(
   './admin.controller.js'
 );
 
-const rooms = new AdminRoomsController();
-const reports = new AdminReportsController();
+describe('AdminRoomsController', () => {
+  let roomsService: {
+    list: ReturnType<typeof jest.fn>;
+    getById: ReturnType<typeof jest.fn>;
+    create: ReturnType<typeof jest.fn>;
+    update: ReturnType<typeof jest.fn>;
+    retire: ReturnType<typeof jest.fn>;
+    updateStatus: ReturnType<typeof jest.fn>;
+  };
 
-const stubs: Array<[string, () => unknown]> = [
-  ['listRooms', () => rooms.listRooms({})],
-  ['getRoom', () => rooms.getRoom('1')],
-  ['createRoom', () => rooms.createRoom({})],
-  ['updateRoom', () => rooms.updateRoom('1', {})],
-  ['deleteRoom', () => rooms.deleteRoom('1')],
-  ['updateRoomStatus', () => rooms.updateRoomStatus('1', {})],
-  ['getReservations', () => reports.getReservations({})],
-  ['getDashboard', () => reports.getDashboard({})],
-];
+  let rooms: InstanceType<typeof AdminRoomsController>;
 
-describe('admin controllers (skeleton endpoints)', () => {
-  it.each(stubs)('%s is not implemented yet', (_name, call) => {
-    expect(call).toThrow(NotImplementedException);
+  beforeEach(() => {
+    jest.clearAllMocks();
+
+    roomsService = {
+      list: jest.fn(),
+      getById: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      retire: jest.fn(),
+      updateStatus: jest.fn(),
+    };
+
+    rooms = new AdminRoomsController(roomsService as never);
+  });
+
+  it('lists rooms through the service', () => {
+    const query = { status: 'AVAILABLE' };
+
+    rooms.listRooms(query as never);
+
+    expect(roomsService.list).toHaveBeenCalledWith(query);
+  });
+
+  it('gets a room by ID through the service', () => {
+    rooms.getRoom('1');
+
+    expect(roomsService.getById).toHaveBeenCalledWith('1');
+  });
+
+  it('creates a room through the service', () => {
+    const dto = { number: '101', categoryId: 1, floor: 1 };
+    const request = { user: { sub: '10' } };
+
+    rooms.createRoom(dto as never, request as never);
+
+    expect(roomsService.create).toHaveBeenCalledWith(dto, '10');
+  });
+
+  it('updates a room through the service', () => {
+    const dto = { floor: 2 };
+    const request = { user: { sub: '10' } };
+
+    rooms.updateRoom('1', dto, request as never);
+
+    expect(roomsService.update).toHaveBeenCalledWith('1', dto, '10');
+  });
+
+  it('retires a room through the service instead of deleting it', () => {
+    const request = { user: { sub: '10' } };
+
+    rooms.deleteRoom('1', request as never);
+
+    expect(roomsService.retire).toHaveBeenCalledWith('1', '10');
+  });
+
+  it('changes room status through the service', () => {
+    const dto = { status: 'MAINTENANCE', statusNote: 'Repair' };
+    const request = { user: { sub: '10' } };
+
+    rooms.updateRoomStatus('1', dto as never, request as never);
+
+    expect(roomsService.updateStatus).toHaveBeenCalledWith(
+      '1',
+      'MAINTENANCE',
+      'Repair',
+      '10',
+    );
+  });
+});
+
+describe('AdminReportsController', () => {
+  const reports = new AdminReportsController();
+
+  it('keeps reservation filters unimplemented', () => {
+    expect(() => reports.getReservations({})).toThrow(
+      NotImplementedException,
+    );
+  });
+
+  it('keeps dashboard unimplemented', () => {
+    expect(() => reports.getDashboard({})).toThrow(
+      NotImplementedException,
+    );
   });
 });

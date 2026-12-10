@@ -1,32 +1,33 @@
-import {
+﻿import {
   Body,
   Controller,
   Get,
-  NotImplementedException,
   Param,
   Patch,
   Put,
   Query,
+  Req,
 } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 
 import { Public } from '../../auth/decorators/public.decorator.js';
 import { Roles } from '../../auth/decorators/roles.decorator.js';
+import type { AuthenticatedRequest } from '../../auth/guards/jwt-auth.guard.js';
+import { UpdateRoomCategoryDto } from '../../dto/room-category.dto.js';
 import { UpdateSettingsDto } from '../../dto/hotel-settings.dto.js';
+import { RoomCategoryService } from '../../services/rooms/room-category.service.js';
 import { SettingsService } from '../../services/settings/settings.service.js';
 
 @Controller('settings')
 export class SettingsController {
   constructor(private readonly settingsService: SettingsService) {}
 
-  // Allows public access to the current hotel settings.
   @Public()
   @Get()
   getSettings() {
     return this.settingsService.getSettings();
   }
 
-  // Only Admin users can update hotel settings.
   @Put()
   @Roles(UserRole.ADMIN)
   updateSettings(@Body() dto: UpdateSettingsDto) {
@@ -36,28 +37,29 @@ export class SettingsController {
 
 @Controller('categories')
 export class CategoriesController {
+  constructor(
+    private readonly roomCategoryService: RoomCategoryService,
+  ) {}
+
   @Public()
   @Get()
   getCategories() {
-    return {
-      message: 'Categories list endpoint skeleton',
-      access: 'public',
-    };
+    return this.roomCategoryService.list();
   }
 
   @Public()
   @Get(':id')
-  getCategory(@Param('id') _id: string) {
-    return {
-      message: 'Category detail endpoint skeleton',
-      access: 'public',
-    };
+  getCategory(@Param('id') id: string) {
+    return this.roomCategoryService.getById(id);
   }
 
   @Patch()
   @Roles(UserRole.ADMIN)
-  updateCategory(@Body() _body: unknown): never {
-    throw new NotImplementedException('Category update is not implemented yet');
+  updateCategory(
+    @Body() dto: UpdateRoomCategoryDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.roomCategoryService.update(dto, request.user.sub);
   }
 }
 
