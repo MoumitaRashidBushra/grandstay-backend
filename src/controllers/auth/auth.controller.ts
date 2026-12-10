@@ -1,4 +1,4 @@
-import {
+﻿import {
   Body,
   Controller,
   ForbiddenException,
@@ -13,6 +13,7 @@ import {
   AccountLockedException,
 } from '../../services/auth/auth.service.js';
 import { LoginDto } from '../../dto/login.dto.js';
+import { LockStatusDto } from '../../dto/lock-status.dto.js';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { Public } from '../../auth/decorators/public.decorator.js';
 import { HttpCode, HttpStatus } from '@nestjs/common';
@@ -40,6 +41,21 @@ export class AuthController {
     //@Body() extracts the JSON request body.
     //LoginDto validates the incoming data through your global ValidationPipe.
   }*/
+
+  // Returns the current account lock status without exposing user information.
+  @Public()
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('lock-status')
+  @HttpCode(HttpStatus.OK)
+  async getLockStatus(
+    @Req() req: Request,
+    @Body() lockStatusDto: LockStatusDto,
+  ) {
+    this.assertAllowedOrigin(req);
+
+    return this.authService.getLockStatus(lockStatusDto.email);
+  }
 
   @Public()
   @UseGuards(ThrottlerGuard)
@@ -132,3 +148,6 @@ export class AuthController {
     }
   }
 }
+
+
+
