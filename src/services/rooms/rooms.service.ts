@@ -122,10 +122,6 @@ export class RoomsService {
   async update(id: string, dto: UpdateRoomDto, actorId: string) {
     const roomId = this.parseId(id);
 
-    if (!Object.values(dto).some((value) => value !== undefined)) {
-      throw new BadRequestException('At least one room field must be provided');
-    }
-
     try {
       return await this.prisma.$transaction(async (tx) => {
         const existing = await tx.room.findUnique({
@@ -135,6 +131,12 @@ export class RoomsService {
 
         if (!existing) {
           throw new NotFoundException('Room not found');
+        }
+
+        if (!Object.values(dto).some((value) => value !== undefined)) {
+          throw new BadRequestException(
+            'At least one room field must be provided',
+          );
         }
 
         if (
