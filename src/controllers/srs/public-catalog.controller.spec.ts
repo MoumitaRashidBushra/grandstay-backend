@@ -79,6 +79,7 @@ describe('CategoriesController', () => {
   let categoryService: {
     list: ReturnType<typeof jest.fn>;
     getById: ReturnType<typeof jest.fn>;
+    create: ReturnType<typeof jest.fn>;
     update: ReturnType<typeof jest.fn>;
   };
 
@@ -90,6 +91,7 @@ describe('CategoriesController', () => {
     categoryService = {
       list: jest.fn(),
       getById: jest.fn(),
+      create: jest.fn(),
       update: jest.fn(),
     };
 
@@ -120,6 +122,26 @@ describe('CategoriesController', () => {
     await expect(controller.getCategory('1')).resolves.toEqual(category);
 
     expect(categoryService.getById).toHaveBeenCalledWith('1');
+  });
+
+  it('creates a category through the service', async () => {
+    const dto = {
+      name: 'Family',
+      nightlyPrice: 5500,
+      capacity: 4,
+    };
+    const request = {
+      user: { sub: '1' },
+    };
+    const created = { id: 4, name: 'Family', nightlyPrice: 5500, capacity: 4 };
+
+    categoryService.create.mockResolvedValue(created);
+
+    await expect(
+      controller.createCategory(dto, request as never),
+    ).resolves.toEqual(created);
+
+    expect(categoryService.create).toHaveBeenCalledWith(dto, '1');
   });
 
   it('updates a category through the service', async () => {

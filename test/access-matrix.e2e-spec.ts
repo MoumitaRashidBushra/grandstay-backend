@@ -91,6 +91,13 @@ const ENDPOINTS: Endpoint[] = [
     body: {},
     expect: allow(['ADMIN'], 400),
   },
+  // An empty create body fails the nightly-price rule before other fields.
+  {
+    method: 'POST',
+    path: '/api/v1/categories',
+    body: {},
+    expect: allow(['ADMIN'], 422),
+  },
 
   { method: 'GET', path: '/api/v1/availability', expect: everyone(200) },
   {

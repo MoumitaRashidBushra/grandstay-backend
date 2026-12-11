@@ -1,4 +1,8 @@
-import { BadRequestException } from '@nestjs/common';
+import {
+  BadRequestException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { CreateRoomCategoryDto } from '../dto/room-category.dto.js';
 import { RegisterDto } from '../dto/register.dto.js';
 import { validatedBody } from './validated-body.pipe.js';
 
@@ -22,5 +26,15 @@ describe('validatedBody', () => {
   it('rejects an invalid body', async () => {
     await expect(pipe.transform({})).rejects.toThrow(BadRequestException);
     await expect(pipe.transform(null)).rejects.toThrow(BadRequestException);
+  });
+});
+
+describe('CreateRoomCategoryDto validation', () => {
+  const pipe = validatedBody(CreateRoomCategoryDto);
+
+  it('rejects an empty category body because the nightly price is missing', async () => {
+    await expect(pipe.transform({})).rejects.toBeInstanceOf(
+      UnprocessableEntityException,
+    );
   });
 });

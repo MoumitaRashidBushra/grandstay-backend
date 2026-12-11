@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, RoomStatus } from '@prisma/client';
+import { BookingStatus, Prisma, RoomStatus } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -23,7 +23,7 @@ export class RoomsService {
   ) {}
 
   async list(query: ListRoomsQueryDto) {
-    return this.prisma.room.findMany({
+    const rooms = await this.prisma.room.findMany({
       where: {
         ...(query.number
           ? { number: { contains: query.number, mode: 'insensitive' } }
@@ -43,9 +43,23 @@ export class RoomsService {
             capacity: true,
           },
         },
+        bookings: {
+          where: { status: BookingStatus.CHECKED_IN },
+          select: { id: true },
+          take: 1,
+        },
+        _count: {
+          select: { bookings: true },
+        },
       },
       orderBy: [{ floor: 'asc' }, { number: 'asc' }],
     });
+
+    return rooms.map(({ bookings, _count, ...room }) => ({
+      ...room,
+      bookingCount: _count.bookings,
+      occupied: bookings.length > 0,
+    }));
   }
 
   async getById(id: string) {

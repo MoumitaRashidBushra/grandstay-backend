@@ -82,7 +82,13 @@ describe('RoomsService', () => {
   });
 
   it('lists rooms with the supplied filters and sorting', async () => {
-    prisma.room.findMany.mockResolvedValue([room]);
+    prisma.room.findMany.mockResolvedValue([
+      {
+        ...room,
+        bookings: [{ id: 5 }],
+        _count: { bookings: 2 },
+      },
+    ]);
 
     const query = {
       number: '10',
@@ -109,11 +115,25 @@ describe('RoomsService', () => {
             capacity: true,
           },
         },
+        bookings: {
+          where: { status: 'CHECKED_IN' },
+          select: { id: true },
+          take: 1,
+        },
+        _count: {
+          select: { bookings: true },
+        },
       },
       orderBy: [{ floor: 'asc' }, { number: 'asc' }],
     });
 
-    expect(result).toEqual([room]);
+    expect(result).toEqual([
+      {
+        ...room,
+        bookingCount: 2,
+        occupied: true,
+      },
+    ]);
   });
 
   it('returns room details with booking history', async () => {

@@ -1,11 +1,16 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 
-import { UpdateRoomCategoryDto } from '../../dto/room-category.dto.js';
+import {
+  CreateRoomCategoryDto,
+  UpdateRoomCategoryDto,
+} from '../../dto/room-category.dto.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
 @Injectable()
@@ -50,8 +55,85 @@ export class RoomCategoryService {
     return category;
   }
 
+  async create(dto: CreateRoomCategoryDto, actorId: string) {
+    try {
+      const created = await this.prisma.$transaction(async (tx) => {
+        const duplicate = await tx.roomCategory.findFirst({
+          where: {
+            name: { equals: dto.name, mode: 'insensitive' },
+          },
+          select: { id: true },
+        });
+
+        if (duplicate) {
+          throw new ConflictException(
+            'A category with this name already exists',
+          );
+        }
+
+        const category = await tx.roomCategory.create({
+          data: {
+            name: dto.name,
+            nightlyPrice: dto.nightlyPrice,
+            capacity: dto.capacity,
+            description: dto.description ?? '',
+            facilities:
+              dto.facilities === undefined
+                ? []
+                : this.cleanFacilities(dto.facilities),
+          },
+        });
+
+        await tx.auditLog.create({
+          data: {
+            actorId: BigInt(actorId),
+            action: 'CATEGORY_CREATED',
+            entityType: 'ROOM_CATEGORY',
+            entityId: BigInt(category.id),
+            beforeData: Prisma.JsonNull,
+            afterData: {
+              name: category.name,
+              nightlyPrice: category.nightlyPrice.toString(),
+              capacity: category.capacity,
+              description: category.description,
+              facilities: category.facilities,
+            },
+            requestId: randomUUID(),
+          },
+        });
+
+        return category;
+      });
+
+      return {
+        id: created.id,
+        name: created.name,
+        nightlyPrice: created.nightlyPrice,
+        capacity: created.capacity,
+        description: created.description,
+        facilities: created.facilities,
+        updatedAt: created.updatedAt,
+      };
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException('A category with this name already exists');
+      }
+
+      throw error;
+    }
+  }
+
   async update(dto: UpdateRoomCategoryDto, actorId: string) {
+    // Each booking keeps the nightly price copied onto it at confirmation.
+    // Changing the category price applies to new bookings only.
     const { categoryId, ...changes } = dto;
+
+    if (changes.facilities !== undefined) {
+      changes.facilities = this.cleanFacilities(changes.facilities);
+    }
 
     if (Object.keys(changes).length === 0) {
       throw new BadRequestException(
@@ -107,6 +189,12 @@ export class RoomCategoryService {
       facilities: updated.facilities,
       updatedAt: updated.updatedAt,
     };
+  }
+
+  private cleanFacilities(facilities: string[]): string[] {
+    return facilities
+      .map((facility) => facility.trim())
+      .filter((facility) => facility.length > 0);
   }
 
   private parseId(id: string): number {

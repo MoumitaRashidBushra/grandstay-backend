@@ -1,5 +1,10 @@
 ﻿import { jest } from '@jest/globals';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 
 import { RoomCategoryService } from './room-category.service.js';
 
@@ -18,7 +23,13 @@ describe('RoomCategoryService', () => {
     roomCategory: {
       findMany: ReturnType<typeof jest.fn>;
       findUnique: ReturnType<typeof jest.fn>;
+      findFirst: ReturnType<typeof jest.fn>;
+      create: ReturnType<typeof jest.fn>;
       update: ReturnType<typeof jest.fn>;
+    };
+    booking: {
+      update: ReturnType<typeof jest.fn>;
+      updateMany: ReturnType<typeof jest.fn>;
     };
     auditLog: {
       create: ReturnType<typeof jest.fn>;
@@ -35,7 +46,13 @@ describe('RoomCategoryService', () => {
       roomCategory: {
         findMany: jest.fn(),
         findUnique: jest.fn(),
+        findFirst: jest.fn(),
+        create: jest.fn(),
         update: jest.fn(),
+      },
+      booking: {
+        update: jest.fn(),
+        updateMany: jest.fn(),
       },
       auditLog: {
         create: jest.fn(),
@@ -183,5 +200,102 @@ describe('RoomCategoryService', () => {
 
     expect(prisma.roomCategory.findUnique).not.toHaveBeenCalled();
     expect(prisma.roomCategory.update).not.toHaveBeenCalled();
+  });
+
+  it('keeps existing booking prices when the nightly price changes', async () => {
+    prisma.roomCategory.findUnique.mockResolvedValue(category);
+    prisma.roomCategory.update.mockResolvedValue({
+      ...category,
+      nightlyPrice: { toString: () => '3200' },
+    });
+    prisma.auditLog.create.mockResolvedValue({});
+
+    await service.update({ categoryId: 1, nightlyPrice: 3200 }, '10');
+
+    expect(prisma.roomCategory.update).toHaveBeenCalledWith({
+      where: { id: 1 },
+      data: { nightlyPrice: 3200 },
+    });
+    expect(prisma.booking.update).not.toHaveBeenCalled();
+    expect(prisma.booking.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('creates a category and writes an audit log', async () => {
+    const created = {
+      id: 4,
+      name: 'Family',
+      nightlyPrice: { toString: () => '5500' },
+      capacity: 4,
+      description: 'A family room',
+      facilities: ['Wi-Fi'],
+      updatedAt: new Date('2026-12-11T00:00:00.000Z'),
+    };
+
+    prisma.roomCategory.findFirst.mockResolvedValue(null);
+    prisma.roomCategory.create.mockResolvedValue(created);
+    prisma.auditLog.create.mockResolvedValue({});
+
+    const result = await service.create(
+      {
+        name: 'Family',
+        nightlyPrice: 5500,
+        capacity: 4,
+        description: 'A family room',
+        facilities: [' Wi-Fi ', ''],
+      },
+      '10',
+    );
+
+    expect(prisma.roomCategory.create).toHaveBeenCalledWith({
+      data: {
+        name: 'Family',
+        nightlyPrice: 5500,
+        capacity: 4,
+        description: 'A family room',
+        facilities: ['Wi-Fi'],
+      },
+    });
+    expect(prisma.auditLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          action: 'CATEGORY_CREATED',
+          entityType: 'ROOM_CATEGORY',
+          entityId: BigInt(4),
+        }),
+      }),
+    );
+    expect(result).toMatchObject({
+      id: 4,
+      name: 'Family',
+      capacity: 4,
+      facilities: ['Wi-Fi'],
+    });
+  });
+
+  it('rejects a duplicate category name', async () => {
+    prisma.roomCategory.findFirst.mockResolvedValue({ id: 1 });
+
+    await expect(
+      service.create(
+        { name: 'standard', nightlyPrice: 2500, capacity: 2 },
+        '10',
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    expect(prisma.roomCategory.create).not.toHaveBeenCalled();
+  });
+
+  it('maps a unique-name race to a conflict', async () => {
+    prisma.roomCategory.findFirst.mockResolvedValue(null);
+    prisma.roomCategory.create.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: '5.22.0',
+      }),
+    );
+
+    await expect(
+      service.create({ name: 'Family', nightlyPrice: 5500, capacity: 4 }, '10'),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 });
