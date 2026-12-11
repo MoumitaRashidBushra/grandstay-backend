@@ -59,7 +59,7 @@ export class AdminRoomsController {
     @Param('id') id: string,
     @Req() request: AuthenticatedRequest,
   ) {
-    return this.roomsService.retire(id, request.user.sub);
+    return this.roomsService.delete(id, request.user.sub);
   }
 
   @Post(':id/status')

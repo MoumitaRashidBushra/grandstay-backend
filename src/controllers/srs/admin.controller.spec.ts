@@ -31,7 +31,7 @@ describe('AdminRoomsController', () => {
     getById: ReturnType<typeof jest.fn>;
     create: ReturnType<typeof jest.fn>;
     update: ReturnType<typeof jest.fn>;
-    retire: ReturnType<typeof jest.fn>;
+    delete: ReturnType<typeof jest.fn>;
     updateStatus: ReturnType<typeof jest.fn>;
   };
 
@@ -45,7 +45,7 @@ describe('AdminRoomsController', () => {
       getById: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
-      retire: jest.fn(),
+      delete: jest.fn(),
       updateStatus: jest.fn(),
     };
 
@@ -84,12 +84,12 @@ describe('AdminRoomsController', () => {
     expect(roomsService.update).toHaveBeenCalledWith('1', dto, '10');
   });
 
-  it('retires a room through the service instead of deleting it', async () => {
+  it('deletes a room through the service', async () => {
     const request = { user: { sub: '10' } };
 
     await rooms.deleteRoom('1', request as never);
 
-    expect(roomsService.retire).toHaveBeenCalledWith('1', '10');
+    expect(roomsService.delete).toHaveBeenCalledWith('1', '10');
   });
 
   it('changes room status through the service', async () => {

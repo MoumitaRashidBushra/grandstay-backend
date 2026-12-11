@@ -1,4 +1,4 @@
-﻿import { jest } from '@jest/globals';
+import { jest } from '@jest/globals';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
@@ -11,6 +11,7 @@ describe('RoomsService', () => {
       findUnique: ReturnType<typeof jest.fn>;
       create: ReturnType<typeof jest.fn>;
       update: ReturnType<typeof jest.fn>;
+      delete: ReturnType<typeof jest.fn>;
     };
     roomCategory: {
       findUnique: ReturnType<typeof jest.fn>;
@@ -55,6 +56,7 @@ describe('RoomsService', () => {
         findUnique: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
+        delete: jest.fn(),
       },
       roomCategory: {
         findUnique: jest.fn(),
@@ -271,6 +273,64 @@ describe('RoomsService', () => {
     expect(result).toEqual(updatedRoom);
   });
 
+  it('deletes a room without booking history and writes an audit log', async () => {
+    prisma.room.findUnique.mockResolvedValue({
+      ...room,
+      bookings: [],
+    });
+    prisma.room.delete.mockResolvedValue(room);
+    prisma.auditLog.create.mockResolvedValue({});
+
+    const result = await service.delete('1', '10');
+
+    expect(prisma.room.delete).toHaveBeenCalledWith({
+      where: { id: 1 },
+    });
+
+    expect(prisma.auditLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          actorId: BigInt(10),
+          action: 'ROOM_DELETED',
+          entityType: 'ROOM',
+          entityId: BigInt(1),
+          afterData: Prisma.JsonNull,
+        }),
+      }),
+    );
+
+    expect(result).toEqual({
+      message: 'Room deleted successfully',
+      id: 1,
+    });
+  });
+
+  it('blocks room deletion when booking history exists', async () => {
+    prisma.room.findUnique.mockResolvedValue({
+      ...room,
+      bookings: [{ id: BigInt(100) }],
+    });
+
+    await expect(service.delete('1', '10')).rejects.toMatchObject({
+      status: 409,
+      response: expect.objectContaining({
+        code: 'ROOM_HAS_HISTORY',
+      }),
+    });
+
+    expect(prisma.room.delete).not.toHaveBeenCalled();
+    expect(prisma.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it('throws NotFoundException when deleting a nonexistent room', async () => {
+    prisma.room.findUnique.mockResolvedValue(null);
+
+    await expect(service.delete('1', '10')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+
+    expect(prisma.room.delete).not.toHaveBeenCalled();
+  });
   it('delegates status changes to the room state machine', async () => {
     roomStatusService.transition.mockResolvedValue({
       ...room,

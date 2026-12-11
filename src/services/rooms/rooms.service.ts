@@ -216,6 +216,60 @@ export class RoomsService {
     );
   }
 
+  async delete(id: string, actorId: string) {
+    const roomId = this.parseId(id);
+
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.room.findUnique({
+        where: { id: roomId },
+        include: {
+          bookings: {
+            select: { id: true },
+            take: 1,
+          },
+        },
+      });
+
+      if (!existing) {
+        throw new NotFoundException('Room not found');
+      }
+
+      if (existing.bookings.length > 0) {
+        throw new ConflictException({
+          statusCode: 409,
+          code: 'ROOM_HAS_HISTORY',
+          message: 'Room cannot be deleted because booking history exists',
+          error: 'Conflict',
+        });
+      }
+
+      await tx.room.delete({
+        where: { id: roomId },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorId: BigInt(actorId),
+          action: 'ROOM_DELETED',
+          entityType: 'ROOM',
+          entityId: BigInt(roomId),
+          beforeData: {
+            number: existing.number,
+            categoryId: existing.categoryId,
+            floor: existing.floor,
+            status: existing.status,
+          },
+          afterData: Prisma.JsonNull,
+          requestId: randomUUID(),
+        },
+      });
+
+      return {
+        message: 'Room deleted successfully',
+        id: roomId,
+      };
+    });
+  }
   async retire(id: string, actorId: string) {
     const roomId = this.parseId(id);
 
