@@ -1,6 +1,7 @@
 ﻿import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -71,6 +72,15 @@ export class CategoriesController {
     @Req() request: AuthenticatedRequest,
   ) {
     return this.roomCategoryService.update(dto, request.user.sub);
+  }
+
+  @Delete(':id')
+  @Roles(UserRole.ADMIN)
+  deleteCategory(
+    @Param('id') id: string,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.roomCategoryService.delete(id, request.user.sub);
   }
 }
 

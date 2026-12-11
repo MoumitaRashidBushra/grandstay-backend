@@ -135,7 +135,11 @@ export class RoomCategoryService {
       changes.facilities = this.cleanFacilities(changes.facilities);
     }
 
-    if (Object.keys(changes).length === 0) {
+    const hasChanges = Object.values(changes).some(
+      (value) => value !== undefined,
+    );
+
+    if (!hasChanges) {
       throw new BadRequestException(
         'At least one category field must be provided',
       );
@@ -189,6 +193,70 @@ export class RoomCategoryService {
       facilities: updated.facilities,
       updatedAt: updated.updatedAt,
     };
+  }
+
+  async delete(id: string, actorId: string) {
+    const categoryId = this.parseId(id);
+
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const existing = await tx.roomCategory.findUnique({
+          where: { id: categoryId },
+        });
+
+        if (!existing) {
+          throw new NotFoundException('Room category not found');
+        }
+
+        const roomCount = await tx.room.count({
+          where: { categoryId },
+        });
+
+        if (roomCount > 0) {
+          throw new ConflictException(
+            'Room category cannot be deleted because rooms are assigned',
+          );
+        }
+
+        await tx.roomCategory.delete({
+          where: { id: categoryId },
+        });
+
+        await tx.auditLog.create({
+          data: {
+            actorId: BigInt(actorId),
+            action: 'CATEGORY_DELETED',
+            entityType: 'ROOM_CATEGORY',
+            entityId: BigInt(categoryId),
+            beforeData: {
+              name: existing.name,
+              nightlyPrice: existing.nightlyPrice.toString(),
+              capacity: existing.capacity,
+              description: existing.description,
+              facilities: existing.facilities,
+            },
+            afterData: Prisma.JsonNull,
+            requestId: randomUUID(),
+          },
+        });
+
+        return {
+          message: 'Room category deleted successfully',
+          id: categoryId,
+        };
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2003'
+      ) {
+        throw new ConflictException(
+          'Room category cannot be deleted because rooms are assigned',
+        );
+      }
+
+      throw error;
+    }
   }
 
   private cleanFacilities(facilities: string[]): string[] {

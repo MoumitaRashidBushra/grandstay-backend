@@ -234,10 +234,25 @@ describe('RoomsService', () => {
   });
 
   it('rejects an empty room update', async () => {
+    prisma.room.findUnique.mockResolvedValue(room);
+
     await expect(service.update('1', {}, '10')).rejects.toBeInstanceOf(
       BadRequestException,
     );
 
+    expect(prisma.room.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects a room update when all supplied fields are undefined', async () => {
+    prisma.room.findUnique.mockResolvedValue(room);
+
+    await expect(
+      service.update('1', { floor: undefined }, '10'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(prisma.room.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 1 } }),
+    );
     expect(prisma.room.update).not.toHaveBeenCalled();
   });
 

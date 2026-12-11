@@ -81,6 +81,7 @@ describe('CategoriesController', () => {
     getById: ReturnType<typeof jest.fn>;
     create: ReturnType<typeof jest.fn>;
     update: ReturnType<typeof jest.fn>;
+    delete: ReturnType<typeof jest.fn>;
   };
 
   let controller: CategoriesController;
@@ -93,6 +94,7 @@ describe('CategoriesController', () => {
       getById: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
+      delete: jest.fn(),
     };
 
     controller = new CategoriesController(
@@ -166,6 +168,22 @@ describe('CategoriesController', () => {
     ).resolves.toEqual(updatedCategory);
 
     expect(categoryService.update).toHaveBeenCalledWith(dto, '1');
+  });
+
+  it('deletes a category through the service', async () => {
+    const request = { user: { sub: '1' } };
+    const result = {
+      message: 'Room category deleted successfully',
+      id: 4,
+    };
+
+    categoryService.delete.mockResolvedValue(result);
+
+    await expect(
+      controller.deleteCategory('4', request as never),
+    ).resolves.toEqual(result);
+
+    expect(categoryService.delete).toHaveBeenCalledWith('4', '1');
   });
 });
 

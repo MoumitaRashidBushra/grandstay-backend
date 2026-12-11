@@ -98,6 +98,11 @@ const ENDPOINTS: Endpoint[] = [
     body: {},
     expect: allow(['ADMIN'], 422),
   },
+  {
+    method: 'DELETE',
+    path: '/api/v1/categories/:id',
+    expect: allow(['ADMIN'], 400),
+  },
 
   { method: 'GET', path: '/api/v1/availability', expect: everyone(200) },
   {
