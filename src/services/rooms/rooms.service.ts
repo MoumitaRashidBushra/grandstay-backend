@@ -238,19 +238,17 @@ export class RoomsService {
     return this.prisma.$transaction(async (tx) => {
       const existing = await tx.room.findUnique({
         where: { id: roomId },
-        include: {
-          bookings: {
-            select: { id: true },
-            take: 1,
-          },
-        },
       });
 
       if (!existing) {
         throw new NotFoundException('Room not found');
       }
 
-      if (existing.bookings.length > 0) {
+      const bookingCount = await tx.booking.count({
+        where: { roomId },
+      });
+
+      if (bookingCount > 0) {
         throw new ConflictException({
           statusCode: 409,
           code: 'ROOM_HAS_HISTORY',

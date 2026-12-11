@@ -29,11 +29,24 @@ describe('RoomCategoryService', () => {
       delete: ReturnType<typeof jest.fn>;
     };
     room: {
-      count: ReturnType<typeof jest.fn>;
+      findMany: ReturnType<typeof jest.fn>;
+      deleteMany: ReturnType<typeof jest.fn>;
     };
     booking: {
+      count: ReturnType<typeof jest.fn>;
+      findMany: ReturnType<typeof jest.fn>;
+      deleteMany: ReturnType<typeof jest.fn>;
       update: ReturnType<typeof jest.fn>;
       updateMany: ReturnType<typeof jest.fn>;
+    };
+    invoice: {
+      deleteMany: ReturnType<typeof jest.fn>;
+    };
+    payment: {
+      deleteMany: ReturnType<typeof jest.fn>;
+    };
+    refund: {
+      deleteMany: ReturnType<typeof jest.fn>;
     };
     auditLog: {
       create: ReturnType<typeof jest.fn>;
@@ -56,11 +69,24 @@ describe('RoomCategoryService', () => {
         delete: jest.fn(),
       },
       room: {
-        count: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
+        deleteMany: jest.fn(),
       },
       booking: {
+        count: jest.fn().mockResolvedValue(0),
+        findMany: jest.fn().mockResolvedValue([]),
+        deleteMany: jest.fn(),
         update: jest.fn(),
         updateMany: jest.fn(),
+      },
+      invoice: {
+        deleteMany: jest.fn(),
+      },
+      payment: {
+        deleteMany: jest.fn(),
+      },
+      refund: {
+        deleteMany: jest.fn(),
       },
       auditLog: {
         create: jest.fn(),
@@ -321,7 +347,7 @@ describe('RoomCategoryService', () => {
 
   it('deletes a category that has no rooms', async () => {
     prisma.roomCategory.findUnique.mockResolvedValue(category);
-    prisma.room.count.mockResolvedValue(0);
+    prisma.room.findMany.mockResolvedValue([]);
     prisma.roomCategory.delete.mockResolvedValue(category);
     prisma.auditLog.create.mockResolvedValue({});
 
@@ -343,14 +369,38 @@ describe('RoomCategoryService', () => {
     );
   });
 
-  it('refuses to delete a category that still has rooms', async () => {
+  it('deletes a category and its rooms when none are booked', async () => {
     prisma.roomCategory.findUnique.mockResolvedValue(category);
-    prisma.room.count.mockResolvedValue(2);
+    prisma.room.findMany.mockResolvedValue([{ id: 8 }]);
+    prisma.booking.count.mockResolvedValue(0);
+    prisma.roomCategory.delete.mockResolvedValue(category);
+    prisma.auditLog.create.mockResolvedValue({});
+
+    await expect(service.delete('1', '10')).resolves.toEqual({
+      message: 'Room category deleted successfully',
+      id: 1,
+    });
+
+    expect(prisma.booking.deleteMany).not.toHaveBeenCalled();
+    expect(prisma.room.deleteMany).toHaveBeenCalledWith({
+      where: { categoryId: 1 },
+    });
+    expect(prisma.roomCategory.delete).toHaveBeenCalledWith({
+      where: { id: 1 },
+    });
+  });
+
+  it('refuses to delete a category that has a booked room', async () => {
+    prisma.roomCategory.findUnique.mockResolvedValue(category);
+    prisma.room.findMany.mockResolvedValue([{ id: 8 }]);
+    prisma.booking.count.mockResolvedValue(1);
 
     await expect(service.delete('1', '10')).rejects.toBeInstanceOf(
       ConflictException,
     );
 
+    expect(prisma.room.deleteMany).not.toHaveBeenCalled();
     expect(prisma.roomCategory.delete).not.toHaveBeenCalled();
+    expect(prisma.booking.deleteMany).not.toHaveBeenCalled();
   });
 });
