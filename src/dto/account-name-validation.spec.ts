@@ -27,9 +27,9 @@ describe.each(nameDtos)('$name fullName validation', ({ dto }) => {
     await expect(getNameErrors('  ab  ')).resolves.toHaveProperty('minLength');
   });
 
-  it('accepts 50 characters and rejects names longer than 50', async () => {
-    await expect(getNameErrors('A'.repeat(50))).resolves.toBeUndefined();
-    await expect(getNameErrors('A'.repeat(51))).resolves.toHaveProperty(
+  it('accepts 120 characters and rejects names longer than 120', async () => {
+    await expect(getNameErrors('A'.repeat(120))).resolves.toBeUndefined();
+    await expect(getNameErrors('A'.repeat(121))).resolves.toHaveProperty(
       'maxLength',
     );
   });

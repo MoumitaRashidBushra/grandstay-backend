@@ -24,7 +24,7 @@ export class RegisterDto {
   @Transform(trimString)
   @IsString()
   @MinLength(3)
-  @MaxLength(50)
+  @MaxLength(120)
   fullName!: string;
 
   @Transform(normalizeEmail)

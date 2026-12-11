@@ -1,6 +1,6 @@
-import { jest } from '@jest/globals';
-import { NotImplementedException } from '@nestjs/common';
+﻿import { jest } from '@jest/globals';
 
+import { RoomCategoryService } from '../../services/rooms/room-category.service.js';
 import { SettingsService } from '../../services/settings/settings.service.js';
 
 import {
@@ -41,7 +41,6 @@ describe('SettingsController', () => {
     );
   });
 
-  // Verifies that the controller returns settings from the service.
   it('returns the current hotel settings', async () => {
     settingsService.getSettings.mockResolvedValue(settings);
 
@@ -50,7 +49,6 @@ describe('SettingsController', () => {
     expect(settingsService.getSettings).toHaveBeenCalledTimes(1);
   });
 
-  // Verifies that the controller forwards update data to the service.
   it('updates hotel settings through the service', async () => {
     const dto = {
       name: 'GrandStay Premium Hotel',
@@ -78,20 +76,74 @@ describe('SettingsController', () => {
 });
 
 describe('CategoriesController', () => {
-  const controller = new CategoriesController();
+  let categoryService: {
+    list: ReturnType<typeof jest.fn>;
+    getById: ReturnType<typeof jest.fn>;
+    update: ReturnType<typeof jest.fn>;
+  };
 
-  it('getCategories returns the public skeleton response', () => {
-    expect(controller.getCategories()).toMatchObject({ access: 'public' });
-  });
+  let controller: CategoriesController;
 
-  it('getCategory returns the public skeleton response', () => {
-    expect(controller.getCategory('1')).toMatchObject({ access: 'public' });
-  });
+  beforeEach(() => {
+    jest.clearAllMocks();
 
-  it('updateCategory is not implemented yet', () => {
-    expect(() => controller.updateCategory({})).toThrow(
-      NotImplementedException,
+    categoryService = {
+      list: jest.fn(),
+      getById: jest.fn(),
+      update: jest.fn(),
+    };
+
+    controller = new CategoriesController(
+      categoryService as unknown as RoomCategoryService,
     );
+  });
+
+  it('returns categories from the service', async () => {
+    const categories = [
+      { id: 1, name: 'Standard', capacity: 2 },
+      { id: 2, name: 'Deluxe', capacity: 3 },
+      { id: 3, name: 'Suite', capacity: 4 },
+    ];
+
+    categoryService.list.mockResolvedValue(categories);
+
+    await expect(controller.getCategories()).resolves.toEqual(categories);
+
+    expect(categoryService.list).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns a category by ID through the service', async () => {
+    const category = { id: 1, name: 'Standard', capacity: 2 };
+
+    categoryService.getById.mockResolvedValue(category);
+
+    await expect(controller.getCategory('1')).resolves.toEqual(category);
+
+    expect(categoryService.getById).toHaveBeenCalledWith('1');
+  });
+
+  it('updates a category through the service', async () => {
+    const dto = {
+      categoryId: 1,
+      nightlyPrice: 3000,
+    };
+    const request = {
+      user: { sub: '1' },
+    };
+
+    const updatedCategory = {
+      id: 1,
+      name: 'Standard',
+      nightlyPrice: 3000,
+    };
+
+    categoryService.update.mockResolvedValue(updatedCategory);
+
+    await expect(
+      controller.updateCategory(dto, request as never),
+    ).resolves.toEqual(updatedCategory);
+
+    expect(categoryService.update).toHaveBeenCalledWith(dto, '1');
   });
 });
 

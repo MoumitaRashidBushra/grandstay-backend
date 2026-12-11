@@ -7,43 +7,72 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   NotImplementedException,
 } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
+
 import { Roles } from '../../auth/decorators/roles.decorator.js';
+import type { AuthenticatedRequest } from '../../auth/guards/jwt-auth.guard.js';
+import {
+  CreateRoomDto,
+  ListRoomsQueryDto,
+  UpdateRoomDto,
+  UpdateRoomStatusDto,
+} from '../../dto/room.dto.js';
+import { RoomsService } from '../../services/rooms/rooms.service.js';
 
 @Controller('admin/rooms')
 @Roles(UserRole.ADMIN)
 export class AdminRoomsController {
+  constructor(private readonly roomsService: RoomsService) {}
+
   @Get()
-  listRooms(@Query() _query: unknown): never {
-    throw new NotImplementedException('Room listing is not implemented yet');
+  listRooms(@Query() query: ListRoomsQueryDto) {
+    return this.roomsService.list(query);
   }
 
   @Get(':id')
-  getRoom(@Param('id') _id: string): never {
-    throw new NotImplementedException('Room detail is not implemented yet');
+  getRoom(@Param('id') id: string) {
+    return this.roomsService.getById(id);
   }
 
   @Post()
-  createRoom(@Body() _body: unknown): never {
-    throw new NotImplementedException('Room creation is not implemented yet');
+  createRoom(
+    @Body() body: CreateRoomDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.roomsService.create(body, request.user.sub);
   }
 
   @Patch(':id')
-  updateRoom(@Param('id') _id: string, @Body() _body: unknown): never {
-    throw new NotImplementedException('Room update is not implemented yet');
+  updateRoom(
+    @Param('id') id: string,
+    @Body() body: UpdateRoomDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.roomsService.update(id, body, request.user.sub);
   }
 
   @Delete(':id')
-  deleteRoom(@Param('id') _id: string): never {
-    throw new NotImplementedException('Room deletion is not implemented yet');
+  deleteRoom(
+    @Param('id') id: string,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.roomsService.delete(id, request.user.sub);
   }
 
   @Post(':id/status')
-  updateRoomStatus(@Param('id') _id: string, @Body() _body: unknown): never {
-    throw new NotImplementedException(
-      'Room maintenance/status operation is not implemented yet',
+  updateRoomStatus(
+    @Param('id') id: string,
+    @Body() body: UpdateRoomStatusDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.roomsService.updateStatus(
+      id,
+      body.status,
+      body.statusNote,
+      request.user.sub,
     );
   }
 }
@@ -53,9 +82,7 @@ export class AdminRoomsController {
 export class AdminReportsController {
   @Get('reservations')
   getReservations(@Query() _query: unknown): never {
-    throw new NotImplementedException(
-      'Admin reservation filters are not implemented yet',
-    );
+    throw new NotImplementedException('Admin reservation filters are not implemented yet');
   }
 
   @Get('dashboard')

@@ -31,7 +31,7 @@ export class CreateStaffDto {
   @Transform(trimString)
   @IsString()
   @MinLength(3)
-  @MaxLength(50)
+  @MaxLength(120)
   fullName!: string;
 
   @Transform(normalizeEmail)
@@ -58,7 +58,7 @@ export class UpdateStaffDto {
   @Transform(trimString)
   @IsString()
   @MinLength(3)
-  @MaxLength(50)
+  @MaxLength(120)
   fullName?: string;
 
   @IsOptional()
