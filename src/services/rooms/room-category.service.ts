@@ -53,7 +53,11 @@ export class RoomCategoryService {
   async update(dto: UpdateRoomCategoryDto, actorId: string) {
     const { categoryId, ...changes } = dto;
 
-    if (Object.keys(changes).length === 0) {
+    const hasChanges = Object.values(changes).some(
+      (value) => value !== undefined,
+    );
+
+    if (!hasChanges) {
       throw new BadRequestException(
         'At least one category field must be provided',
       );

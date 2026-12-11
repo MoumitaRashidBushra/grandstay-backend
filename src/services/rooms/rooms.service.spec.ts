@@ -221,6 +221,15 @@ describe('RoomsService', () => {
     expect(prisma.room.update).not.toHaveBeenCalled();
   });
 
+  it('rejects a room update when all supplied fields are undefined', async () => {
+    await expect(
+      service.update('1', { floor: undefined }, '10'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(prisma.room.findUnique).not.toHaveBeenCalled();
+    expect(prisma.room.update).not.toHaveBeenCalled();
+  });
+
   it('blocks category changes when booking history exists', async () => {
     prisma.room.findUnique.mockResolvedValue(room);
     prisma.booking.count.mockResolvedValue(1);

@@ -122,7 +122,7 @@ export class RoomsService {
   async update(id: string, dto: UpdateRoomDto, actorId: string) {
     const roomId = this.parseId(id);
 
-    if (Object.keys(dto).length === 0) {
+    if (!Object.values(dto).some((value) => value !== undefined)) {
       throw new BadRequestException('At least one room field must be provided');
     }
 
