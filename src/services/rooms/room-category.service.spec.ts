@@ -184,4 +184,16 @@ describe('RoomCategoryService', () => {
     expect(prisma.roomCategory.findUnique).not.toHaveBeenCalled();
     expect(prisma.roomCategory.update).not.toHaveBeenCalled();
   });
+
+  it('rejects an update when all category changes are undefined', async () => {
+    await expect(
+      service.update(
+        { categoryId: 1, description: undefined, capacity: undefined },
+        '10',
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(prisma.roomCategory.findUnique).not.toHaveBeenCalled();
+    expect(prisma.roomCategory.update).not.toHaveBeenCalled();
+  });
 });

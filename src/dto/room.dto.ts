@@ -15,6 +15,27 @@ function trimString({ value }: { value: unknown }): unknown {
   return typeof value === 'string' ? value.trim() : value;
 }
 
+function emptyToUndefined({ value }: { value: unknown }): unknown {
+  if (value === null || (typeof value === 'string' && !value.trim())) {
+    return undefined;
+  }
+
+  return value;
+}
+
+function optionalNumber({ value }: { value: unknown }): unknown {
+  if (value === null) {
+    return undefined;
+  }
+
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed ? Number(trimmed) : undefined;
+  }
+
+  return value;
+}
+
 export class CreateRoomDto {
   @Transform(trimString)
   @IsString()
@@ -36,20 +57,20 @@ export class CreateRoomDto {
 
 export class UpdateRoomDto {
   @IsOptional()
-  @Transform(trimString)
+  @Transform(emptyToUndefined)
   @IsString()
   @MinLength(1)
   @MaxLength(10)
   number?: string;
 
   @IsOptional()
-  @Type(() => Number)
+  @Transform(optionalNumber)
   @IsInt()
   @Min(1)
   categoryId?: number;
 
   @IsOptional()
-  @Type(() => Number)
+  @Transform(optionalNumber)
   @IsInt()
   @Min(0)
   @Max(32767)
