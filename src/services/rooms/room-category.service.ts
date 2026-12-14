@@ -212,20 +212,10 @@ export class RoomCategoryService {
         select: { id: true },
       });
 
-        const bookedCount = await tx.booking.count({
-          where: { room: { categoryId } },
-        });
-
-        if (bookedCount > 0) {
-          throw new ConflictException(
-            'Room category cannot be deleted because a booked room is assigned',
-          );
-        }
-
-        if (rooms.length > 0) {
-        await tx.room.deleteMany({
-          where: { categoryId },
-        });
+      if (rooms.length > 0) {
+        throw new ConflictException(
+          'Room category cannot be deleted because a room is assigned',
+        );
       }
 
       await tx.roomCategory.delete({

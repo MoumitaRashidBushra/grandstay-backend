@@ -356,6 +356,7 @@ describe('RoomCategoryService', () => {
       id: 1,
     });
 
+    expect(prisma.room.deleteMany).not.toHaveBeenCalled();
     expect(prisma.roomCategory.delete).toHaveBeenCalledWith({
       where: { id: 1 },
     });
@@ -369,36 +370,18 @@ describe('RoomCategoryService', () => {
     );
   });
 
-  it('deletes a category and its rooms when none are booked', async () => {
+  it('refuses to delete a category that still has a room', async () => {
     prisma.roomCategory.findUnique.mockResolvedValue(category);
     prisma.room.findMany.mockResolvedValue([{ id: 8 }]);
-    prisma.booking.count.mockResolvedValue(0);
-    prisma.roomCategory.delete.mockResolvedValue(category);
-    prisma.auditLog.create.mockResolvedValue({});
 
-    await expect(service.delete('1', '10')).resolves.toEqual({
-      message: 'Room category deleted successfully',
-      id: 1,
+    await expect(service.delete('1', '10')).rejects.toMatchObject({
+      status: 409,
+      response: expect.objectContaining({
+        message: 'Room category cannot be deleted because a room is assigned',
+      }),
     });
 
-    expect(prisma.booking.deleteMany).not.toHaveBeenCalled();
-    expect(prisma.room.deleteMany).toHaveBeenCalledWith({
-      where: { categoryId: 1 },
-    });
-    expect(prisma.roomCategory.delete).toHaveBeenCalledWith({
-      where: { id: 1 },
-    });
-  });
-
-  it('refuses to delete a category that has a booked room', async () => {
-    prisma.roomCategory.findUnique.mockResolvedValue(category);
-    prisma.room.findMany.mockResolvedValue([{ id: 8 }]);
-    prisma.booking.count.mockResolvedValue(1);
-
-    await expect(service.delete('1', '10')).rejects.toBeInstanceOf(
-      ConflictException,
-    );
-
+    expect(prisma.booking.count).not.toHaveBeenCalled();
     expect(prisma.room.deleteMany).not.toHaveBeenCalled();
     expect(prisma.roomCategory.delete).not.toHaveBeenCalled();
     expect(prisma.booking.deleteMany).not.toHaveBeenCalled();
