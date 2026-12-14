@@ -1,5 +1,6 @@
 ﻿import { jest } from '@jest/globals';
 
+import { AvailabilityService } from '../../services/rooms/availability.service.js';
 import { RoomCategoryService } from '../../services/rooms/room-category.service.js';
 import { SettingsService } from '../../services/settings/settings.service.js';
 
@@ -188,16 +189,29 @@ describe('CategoriesController', () => {
 });
 
 describe('AvailabilityController', () => {
-  it('echoes the search query back', () => {
+  it('returns the categories that are free for the stay', async () => {
+    const availabilityService = {
+      search: jest.fn().mockResolvedValue({
+        checkIn: '2026-11-10',
+        checkOut: '2026-11-13',
+        guests: 2,
+        nights: 3,
+        categories: [],
+      }),
+    };
+    const controller = new AvailabilityController(
+      availabilityService as unknown as AvailabilityService,
+    );
     const query = {
-      checkIn: '2026-01-01',
-      checkOut: '2026-01-03',
+      checkIn: '2026-11-10',
+      checkOut: '2026-11-13',
       guests: '2',
     };
 
-    expect(new AvailabilityController().getAvailability(query)).toMatchObject({
-      access: 'public',
-      query,
+    await expect(controller.getAvailability(query)).resolves.toMatchObject({
+      nights: 3,
+      categories: [],
     });
+    expect(availabilityService.search).toHaveBeenCalledWith(query);
   });
 });

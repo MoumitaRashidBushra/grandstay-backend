@@ -104,7 +104,8 @@ const ENDPOINTS: Endpoint[] = [
     expect: allow(['ADMIN'], 400),
   },
 
-  { method: 'GET', path: '/api/v1/availability', expect: everyone(200) },
+  // A search without dates fails validation. The route stays public.
+  { method: 'GET', path: '/api/v1/availability', expect: everyone(400) },
   {
     method: 'POST',
     path: '/api/v1/auth/register',

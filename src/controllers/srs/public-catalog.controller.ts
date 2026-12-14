@@ -20,6 +20,7 @@ import {
   UpdateRoomCategoryDto,
 } from '../../dto/room-category.dto.js';
 import { UpdateSettingsDto } from '../../dto/hotel-settings.dto.js';
+import { AvailabilityService } from '../../services/rooms/availability.service.js';
 import { RoomCategoryService } from '../../services/rooms/room-category.service.js';
 import { SettingsService } from '../../services/settings/settings.service.js';
 
@@ -86,6 +87,8 @@ export class CategoriesController {
 
 @Controller('availability')
 export class AvailabilityController {
+  constructor(private readonly availabilityService: AvailabilityService) {}
+
   @Public()
   @Get()
   getAvailability(
@@ -96,10 +99,6 @@ export class AvailabilityController {
       guests?: string;
     },
   ) {
-    return {
-      message: 'Availability search endpoint skeleton',
-      access: 'public',
-      query,
-    };
+    return this.availabilityService.search(query);
   }
 }
