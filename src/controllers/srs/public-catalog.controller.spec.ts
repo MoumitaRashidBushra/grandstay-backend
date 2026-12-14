@@ -1,5 +1,6 @@
 ﻿import { jest } from '@jest/globals';
 
+import { AvailabilityService } from '../../services/rooms/availability.service.js';
 import { RoomCategoryService } from '../../services/rooms/room-category.service.js';
 import { SettingsService } from '../../services/settings/settings.service.js';
 
@@ -79,7 +80,9 @@ describe('CategoriesController', () => {
   let categoryService: {
     list: ReturnType<typeof jest.fn>;
     getById: ReturnType<typeof jest.fn>;
+    create: ReturnType<typeof jest.fn>;
     update: ReturnType<typeof jest.fn>;
+    delete: ReturnType<typeof jest.fn>;
   };
 
   let controller: CategoriesController;
@@ -90,7 +93,9 @@ describe('CategoriesController', () => {
     categoryService = {
       list: jest.fn(),
       getById: jest.fn(),
+      create: jest.fn(),
       update: jest.fn(),
+      delete: jest.fn(),
     };
 
     controller = new CategoriesController(
@@ -122,6 +127,26 @@ describe('CategoriesController', () => {
     expect(categoryService.getById).toHaveBeenCalledWith('1');
   });
 
+  it('creates a category through the service', async () => {
+    const dto = {
+      name: 'Family',
+      nightlyPrice: 5500,
+      capacity: 4,
+    };
+    const request = {
+      user: { sub: '1' },
+    };
+    const created = { id: 4, name: 'Family', nightlyPrice: 5500, capacity: 4 };
+
+    categoryService.create.mockResolvedValue(created);
+
+    await expect(
+      controller.createCategory(dto, request as never),
+    ).resolves.toEqual(created);
+
+    expect(categoryService.create).toHaveBeenCalledWith(dto, '1');
+  });
+
   it('updates a category through the service', async () => {
     const dto = {
       categoryId: 1,
@@ -145,19 +170,48 @@ describe('CategoriesController', () => {
 
     expect(categoryService.update).toHaveBeenCalledWith(dto, '1');
   });
+
+  it('deletes a category through the service', async () => {
+    const request = { user: { sub: '1' } };
+    const result = {
+      message: 'Room category deleted successfully',
+      id: 4,
+    };
+
+    categoryService.delete.mockResolvedValue(result);
+
+    await expect(
+      controller.deleteCategory('4', request as never),
+    ).resolves.toEqual(result);
+
+    expect(categoryService.delete).toHaveBeenCalledWith('4', '1');
+  });
 });
 
 describe('AvailabilityController', () => {
-  it('echoes the search query back', () => {
+  it('returns the categories that are free for the stay', async () => {
+    const availabilityService = {
+      search: jest.fn().mockResolvedValue({
+        checkIn: '2026-11-10',
+        checkOut: '2026-11-13',
+        guests: 2,
+        nights: 3,
+        categories: [],
+      }),
+    };
+    const controller = new AvailabilityController(
+      availabilityService as unknown as AvailabilityService,
+    );
     const query = {
-      checkIn: '2026-01-01',
-      checkOut: '2026-01-03',
+      checkIn: '2026-11-10',
+      checkOut: '2026-11-13',
       guests: '2',
     };
 
-    expect(new AvailabilityController().getAvailability(query)).toMatchObject({
-      access: 'public',
-      query,
+    await expect(controller.getAvailability(query)).resolves.toMatchObject({
+      nights: 3,
+      categories: [],
     });
+    expect(availabilityService.search).toHaveBeenCalledWith(query);
   });
 });

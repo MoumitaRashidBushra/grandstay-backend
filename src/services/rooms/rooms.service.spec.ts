@@ -18,6 +18,17 @@ describe('RoomsService', () => {
     };
     booking: {
       count: ReturnType<typeof jest.fn>;
+      findMany: ReturnType<typeof jest.fn>;
+      deleteMany: ReturnType<typeof jest.fn>;
+    };
+    invoice: {
+      deleteMany: ReturnType<typeof jest.fn>;
+    };
+    payment: {
+      deleteMany: ReturnType<typeof jest.fn>;
+    };
+    refund: {
+      deleteMany: ReturnType<typeof jest.fn>;
     };
     auditLog: {
       create: ReturnType<typeof jest.fn>;
@@ -62,7 +73,18 @@ describe('RoomsService', () => {
         findUnique: jest.fn(),
       },
       booking: {
-        count: jest.fn(),
+        count: jest.fn().mockResolvedValue(0),
+        findMany: jest.fn().mockResolvedValue([]),
+        deleteMany: jest.fn(),
+      },
+      invoice: {
+        deleteMany: jest.fn(),
+      },
+      payment: {
+        deleteMany: jest.fn(),
+      },
+      refund: {
+        deleteMany: jest.fn(),
       },
       auditLog: {
         create: jest.fn(),
@@ -82,7 +104,13 @@ describe('RoomsService', () => {
   });
 
   it('lists rooms with the supplied filters and sorting', async () => {
-    prisma.room.findMany.mockResolvedValue([room]);
+    prisma.room.findMany.mockResolvedValue([
+      {
+        ...room,
+        bookings: [{ id: 5 }],
+        _count: { bookings: 2 },
+      },
+    ]);
 
     const query = {
       number: '10',
@@ -109,11 +137,25 @@ describe('RoomsService', () => {
             capacity: true,
           },
         },
+        bookings: {
+          where: { status: 'CHECKED_IN' },
+          select: { id: true },
+          take: 1,
+        },
+        _count: {
+          select: { bookings: true },
+        },
       },
       orderBy: [{ floor: 'asc' }, { number: 'asc' }],
     });
 
-    expect(result).toEqual([room]);
+    expect(result).toEqual([
+      {
+        ...room,
+        bookingCount: 2,
+        occupied: true,
+      },
+    ]);
   });
 
   it('returns room details with booking history', async () => {
@@ -289,10 +331,7 @@ describe('RoomsService', () => {
   });
 
   it('deletes a room without booking history and writes an audit log', async () => {
-    prisma.room.findUnique.mockResolvedValue({
-      ...room,
-      bookings: [],
-    });
+    prisma.room.findUnique.mockResolvedValue(room);
     prisma.room.delete.mockResolvedValue(room);
     prisma.auditLog.create.mockResolvedValue({});
 
@@ -321,10 +360,8 @@ describe('RoomsService', () => {
   });
 
   it('blocks room deletion when booking history exists', async () => {
-    prisma.room.findUnique.mockResolvedValue({
-      ...room,
-      bookings: [{ id: BigInt(100) }],
-    });
+    prisma.room.findUnique.mockResolvedValue(room);
+    prisma.booking.count.mockResolvedValue(2);
 
     await expect(service.delete('1', '10')).rejects.toMatchObject({
       status: 409,
@@ -334,6 +371,7 @@ describe('RoomsService', () => {
     });
 
     expect(prisma.room.delete).not.toHaveBeenCalled();
+    expect(prisma.booking.deleteMany).not.toHaveBeenCalled();
     expect(prisma.auditLog.create).not.toHaveBeenCalled();
   });
 

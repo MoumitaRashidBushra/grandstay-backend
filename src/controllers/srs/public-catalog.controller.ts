@@ -1,9 +1,11 @@
 ﻿import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
+  Post,
   Put,
   Query,
   Req,
@@ -13,8 +15,12 @@ import { UserRole } from '@prisma/client';
 import { Public } from '../../auth/decorators/public.decorator.js';
 import { Roles } from '../../auth/decorators/roles.decorator.js';
 import type { AuthenticatedRequest } from '../../auth/guards/jwt-auth.guard.js';
-import { UpdateRoomCategoryDto } from '../../dto/room-category.dto.js';
+import {
+  CreateRoomCategoryDto,
+  UpdateRoomCategoryDto,
+} from '../../dto/room-category.dto.js';
 import { UpdateSettingsDto } from '../../dto/hotel-settings.dto.js';
+import { AvailabilityService } from '../../services/rooms/availability.service.js';
 import { RoomCategoryService } from '../../services/rooms/room-category.service.js';
 import { SettingsService } from '../../services/settings/settings.service.js';
 
@@ -37,9 +43,7 @@ export class SettingsController {
 
 @Controller('categories')
 export class CategoriesController {
-  constructor(
-    private readonly roomCategoryService: RoomCategoryService,
-  ) {}
+  constructor(private readonly roomCategoryService: RoomCategoryService) {}
 
   @Public()
   @Get()
@@ -53,6 +57,15 @@ export class CategoriesController {
     return this.roomCategoryService.getById(id);
   }
 
+  @Post()
+  @Roles(UserRole.ADMIN)
+  createCategory(
+    @Body() dto: CreateRoomCategoryDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.roomCategoryService.create(dto, request.user.sub);
+  }
+
   @Patch()
   @Roles(UserRole.ADMIN)
   updateCategory(
@@ -61,10 +74,21 @@ export class CategoriesController {
   ) {
     return this.roomCategoryService.update(dto, request.user.sub);
   }
+
+  @Delete(':id')
+  @Roles(UserRole.ADMIN)
+  deleteCategory(
+    @Param('id') id: string,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.roomCategoryService.delete(id, request.user.sub);
+  }
 }
 
 @Controller('availability')
 export class AvailabilityController {
+  constructor(private readonly availabilityService: AvailabilityService) {}
+
   @Public()
   @Get()
   getAvailability(
@@ -75,10 +99,6 @@ export class AvailabilityController {
       guests?: string;
     },
   ) {
-    return {
-      message: 'Availability search endpoint skeleton',
-      access: 'public',
-      query,
-    };
+    return this.availabilityService.search(query);
   }
 }

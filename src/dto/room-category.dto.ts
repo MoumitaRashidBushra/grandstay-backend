@@ -4,13 +4,17 @@ import {
   IsArray,
   IsInt,
   IsNumber,
-  MinLength,
   IsOptional,
   IsString,
   Max,
   MaxLength,
   Min,
+  MinLength,
 } from 'class-validator';
+
+function trimString({ value }: { value: unknown }): unknown {
+  return typeof value === 'string' ? value.trim() : value;
+}
 
 function emptyToUndefined({ value }: { value: unknown }): unknown {
   if (value === null || (typeof value === 'string' && !value.trim())) {
@@ -76,6 +80,38 @@ export class UpdateRoomCategoryDto {
   @ArrayMaxSize(30)
   @IsString({ each: true })
   @MinLength(1, { each: true })
+  @MaxLength(100, { each: true })
+  facilities?: string[];
+}
+
+export class CreateRoomCategoryDto {
+  @Transform(trimString)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(40)
+  name!: string;
+
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  nightlyPrice!: number;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(10)
+  capacity!: number;
+
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @MaxLength(1000)
+  description?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(30)
+  @IsString({ each: true })
   @MaxLength(100, { each: true })
   facilities?: string[];
 }
