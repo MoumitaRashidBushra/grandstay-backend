@@ -38,6 +38,7 @@ enum BookingStatus {
   CHECKED_IN
   CHECKED_OUT
   CANCELLED
+  NO_SHOW
 
   @@map("booking_status")
 }

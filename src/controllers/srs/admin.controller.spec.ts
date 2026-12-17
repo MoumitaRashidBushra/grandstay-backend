@@ -9,6 +9,7 @@ jest.unstable_mockModule('@prisma/client', () => ({
     CHECKED_IN: 'CHECKED_IN',
     CHECKED_OUT: 'CHECKED_OUT',
     CANCELLED: 'CANCELLED',
+    NO_SHOW: 'NO_SHOW',
   },
   RoomStatus: {
     AVAILABLE: 'AVAILABLE',
