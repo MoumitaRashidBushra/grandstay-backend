@@ -3,7 +3,7 @@ import {
   Injectable,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { BookingStatus, Prisma, RoomStatus } from '@prisma/client';
+import { Prisma, RoomStatus } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service.js';
 
@@ -77,23 +77,7 @@ export class AvailabilityService {
     const roomIds = categories.flatMap((category) =>
       category.rooms.map((room) => room.id),
     );
-
-    const overlapping =
-      roomIds.length === 0
-        ? []
-        : await this.prisma.booking.findMany({
-            where: {
-              roomId: { in: roomIds },
-              status: {
-                in: [BookingStatus.CONFIRMED, BookingStatus.CHECKED_IN],
-              },
-              checkIn: { lt: checkOut },
-              checkOut: { gt: checkIn },
-            },
-            select: { roomId: true },
-          });
-
-    const busyRoomIds = new Set(overlapping.map((booking) => booking.roomId));
+    const busyRoomIds = await this.busyRoomIds(roomIds, checkIn, checkOut);
 
     const available: AvailableCategory[] = [];
 
@@ -126,6 +110,28 @@ export class AvailabilityService {
       nights,
       categories: available,
     };
+  }
+
+  // Same half-open stay as the exclusion constraint: [check-in, check-out).
+  // A room whose booking ends on the search check-in day is free.
+  private async busyRoomIds(
+    roomIds: number[],
+    checkIn: Date,
+    checkOut: Date,
+  ): Promise<Set<number>> {
+    if (roomIds.length === 0) {
+      return new Set();
+    }
+
+    const rows = await this.prisma.$queryRaw<{ roomId: number }[]>`
+      SELECT DISTINCT b.room_id AS "roomId"
+      FROM bookings b
+      WHERE b.room_id IN (${Prisma.join(roomIds)})
+        AND b.status::text IN ('CONFIRMED', 'CHECKED_IN')
+        AND b.stay && daterange(${this.formatDate(checkIn)}::date, ${this.formatDate(checkOut)}::date, '[)')
+    `;
+
+    return new Set(rows.map((row) => Number(row.roomId)));
   }
 
   private requireDate(value: string | undefined, field: string): Date {
