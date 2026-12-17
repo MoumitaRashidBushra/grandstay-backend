@@ -2,15 +2,27 @@
 // --experimental-vm-modules. Point the local `jest` command at scripts/jest.cjs
 // after every install so `npx jest` uses the launcher.
 
-const { writeFileSync } = require('node:fs');
+const { unlinkSync, writeFileSync } = require('node:fs');
 const path = require('node:path');
 
 const binDir = path.resolve(__dirname, '../node_modules/.bin');
 const shTarget = '../../scripts/jest.cjs';
 const winTarget = '..\\..\\scripts\\jest.cjs';
 
-writeFileSync(
-  path.join(binDir, 'jest'),
+// On Linux, npm's jest command is a symlink to jest/bin/jest.js. Writing
+// the path directly would replace Jest itself. Remove the link first.
+function writeCommand(name, contents, mode) {
+  const dest = path.join(binDir, name);
+  try {
+    unlinkSync(dest);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  writeFileSync(dest, contents, mode === undefined ? undefined : { mode });
+}
+
+writeCommand(
+  'jest',
   `#!/bin/sh
 basedir=$(dirname "$(echo "$0" | sed -e 's,\\\\,/,g')")
 
@@ -28,11 +40,11 @@ else
   exec node  "$basedir/${shTarget}" "$@"
 fi
 `,
-  { mode: 0o755 },
+  0o755,
 );
 
-writeFileSync(
-  path.join(binDir, 'jest.cmd'),
+writeCommand(
+  'jest.cmd',
   `@ECHO off
 GOTO start
 :find_dp0
@@ -53,8 +65,8 @@ endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\${wi
 `,
 );
 
-writeFileSync(
-  path.join(binDir, 'jest.ps1'),
+writeCommand(
+  'jest.ps1',
   `#!/usr/bin/env pwsh
 $basedir=Split-Path $MyInvocation.MyCommand.Definition -Parent
 
