@@ -1,6 +1,7 @@
 /** @type {import('jest').Config} */
-// API unit tests. Nest packages are ESM, so Jest runs them with
-// --experimental-vm-modules (see the test scripts in package.json).
+// API unit tests. Nest packages are ESM. scripts/jest.cjs starts Node with
+// --experimental-vm-modules, and package.json links that file as the jest bin
+// so `npx jest` and `npm test` both use it.
 //
 // NFR-OPS-03 coverage gates, enforced by `npm run test:cov`:
 // ≥ 60% lines, statements and functions overall.
