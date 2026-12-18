@@ -33,7 +33,7 @@ describe('AvailabilityService', () => {
   let prisma: {
     hotelSettings: { findUnique: ReturnType<typeof jest.fn> };
     roomCategory: { findMany: ReturnType<typeof jest.fn> };
-    booking: { findMany: ReturnType<typeof jest.fn> };
+    $queryRaw: ReturnType<typeof jest.fn>;
   };
 
   let service: AvailabilityService;
@@ -46,33 +46,35 @@ describe('AvailabilityService', () => {
       roomCategory: {
         findMany: jest.fn().mockResolvedValue([deluxe, suite]),
       },
-      booking: {
-        findMany: jest.fn().mockResolvedValue([]),
-      },
+      $queryRaw: jest.fn().mockResolvedValue([]),
     };
 
     service = new AvailabilityService(prisma as never);
   });
 
+  function overlapQuery(): string {
+    const strings = prisma.$queryRaw.mock.calls[0][0] as string[];
+    return strings.join('');
+  }
+
+  function overlapValues(): unknown[] {
+    return prisma.$queryRaw.mock.calls[0].slice(1);
+  }
+
   it('hides a category when every available room is booked for part of the stay', async () => {
-    prisma.booking.findMany.mockResolvedValue([
-      { roomId: 201 },
-      { roomId: 202 },
-    ]);
+    prisma.$queryRaw.mockResolvedValue([{ roomId: 201 }, { roomId: 202 }]);
 
     const result = await service.search(
       { checkIn: '2026-11-10', checkOut: '2026-11-13', guests: '2' },
       now,
     );
 
-    expect(prisma.booking.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          status: { in: ['CONFIRMED', 'CHECKED_IN'] },
-          checkIn: { lt: new Date('2026-11-13T00:00:00.000Z') },
-          checkOut: { gt: new Date('2026-11-10T00:00:00.000Z') },
-        }),
-      }),
+    expect(overlapQuery()).toContain(
+      "status::text IN ('CONFIRMED', 'CHECKED_IN')",
+    );
+    expect(overlapQuery()).toContain('b.stay && daterange(');
+    expect(overlapValues()).toEqual(
+      expect.arrayContaining(['2026-11-10', '2026-11-13']),
     );
     expect(result.categories.map((category) => category.name)).toEqual([
       'Suite',
@@ -87,24 +89,33 @@ describe('AvailabilityService', () => {
     });
   });
 
+  it('keeps a category when one room is free for every night', async () => {
+    prisma.$queryRaw.mockResolvedValue([{ roomId: 201 }]);
+
+    const result = await service.search(
+      { checkIn: '2026-11-10', checkOut: '2026-11-13', guests: '2' },
+      now,
+    );
+
+    const deluxeResult = result.categories.find(
+      (category) => category.name === 'Deluxe',
+    );
+    expect(deluxeResult?.freeRooms).toBe(1);
+  });
+
   it('counts a room as free when the search starts on its check-out day', async () => {
     prisma.roomCategory.findMany.mockResolvedValue([
       { ...deluxe, rooms: [{ id: 201 }] },
     ]);
-    prisma.booking.findMany.mockResolvedValue([]);
+    prisma.$queryRaw.mockResolvedValue([]);
 
     const result = await service.search(
       { checkIn: '2026-11-13', checkOut: '2026-11-15', guests: '2' },
       now,
     );
 
-    expect(prisma.booking.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          checkIn: { lt: new Date('2026-11-15T00:00:00.000Z') },
-          checkOut: { gt: new Date('2026-11-13T00:00:00.000Z') },
-        }),
-      }),
+    expect(overlapValues()).toEqual(
+      expect.arrayContaining(['2026-11-13', '2026-11-15']),
     );
     expect(result.categories).toHaveLength(1);
     expect(result.categories[0].freeRooms).toBe(1);
