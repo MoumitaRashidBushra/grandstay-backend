@@ -4,6 +4,8 @@ import {
   ForbiddenException,
   Get,
   Headers,
+  HttpCode,
+  HttpStatus,
   NotFoundException,
   NotImplementedException,
   Param,
@@ -17,7 +19,9 @@ import { UserRole } from '@prisma/client';
 
 import { Roles } from '../../auth/decorators/roles.decorator.js';
 import type { AuthenticatedRequest } from '../../auth/guards/jwt-auth.guard.js';
+import { BookingQuoteDto, CreateBookingDto } from '../../dto/booking.dto.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { BookingService } from '../../services/bookings/booking.service.js';
 import { BookingConfirmationService } from '../../services/bookings/booking-confirmation.service.js';
 
 @Controller('bookings')
@@ -25,22 +29,27 @@ export class BookingsController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly bookingConfirmationService: BookingConfirmationService,
+    private readonly bookingService: BookingService,
   ) {}
 
   @Post('quote')
+  @HttpCode(HttpStatus.OK)
   @Roles(UserRole.CUSTOMER)
-  quote(@Body() _body: unknown): never {
-    throw new NotImplementedException('Booking quote is not implemented yet');
+  quote(@Body() body: BookingQuoteDto) {
+    return this.bookingService.quote(body);
   }
 
   @Post()
   @Roles(UserRole.CUSTOMER)
   createBooking(
-    @Body() _body: unknown,
-    @Headers('Idempotency-Key') _idempotencyKey: string,
-  ): never {
-    throw new NotImplementedException(
-      'Booking creation/payment is not implemented yet',
+    @Body() body: CreateBookingDto,
+    @Req() request: AuthenticatedRequest,
+    @Headers('Idempotency-Key') idempotencyKey: string | undefined,
+  ) {
+    return this.bookingService.createBooking(
+      body,
+      request.user.sub,
+      idempotencyKey,
     );
   }
 

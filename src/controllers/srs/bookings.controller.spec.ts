@@ -7,6 +7,13 @@ import {
 } from '@nestjs/common';
 
 jest.unstable_mockModule('@prisma/client', () => ({
+  Prisma: {
+    JsonNull: null,
+    join: jest.fn(),
+  },
+  RoomStatus: {
+    AVAILABLE: 'AVAILABLE',
+  },
   UserRole: {
     ADMIN: 'ADMIN',
     RECEPTIONIST: 'RECEPTIONIST',
@@ -36,6 +43,11 @@ describe('BookingsController', () => {
     generateConfirmationPdf: jest.fn(),
   };
 
+  const bookingServiceMock = {
+    quote: jest.fn(),
+    createBooking: jest.fn(),
+  };
+
   let controller: BookingsController;
 
   const reqFor = (role: string, sub = '7') =>
@@ -47,20 +59,42 @@ describe('BookingsController', () => {
     controller = new BookingsController(
       prismaMock as never,
       confirmationServiceMock as never,
+      bookingServiceMock as never,
     );
   });
 
-  describe('stub endpoints', () => {
-    it('quote is not implemented', () => {
-      expect(() => controller.quote({})).toThrow(NotImplementedException);
+  describe('booking endpoints', () => {
+    it('delegates quote requests to the booking service', async () => {
+      bookingServiceMock.quote.mockResolvedValue({ total: '12000.00' });
+
+      await expect(controller.quote({} as never)).resolves.toEqual({
+        total: '12000.00',
+      });
+      expect(bookingServiceMock.quote).toHaveBeenCalledWith({});
     });
 
-    it('createBooking is not implemented', () => {
-      expect(() => controller.createBooking({}, 'key')).toThrow(
-        NotImplementedException,
+    it('passes the customer and idempotency key to booking confirmation', async () => {
+      bookingServiceMock.createBooking.mockResolvedValue({
+        reference: 'GS-261110-4KQ7M',
+      });
+
+      await expect(
+        controller.createBooking(
+          {} as never,
+          reqFor('CUSTOMER'),
+          '9b2e5d10-77c4-4c1a-bf0e-3d5a8e2f6c41',
+        ),
+      ).resolves.toEqual({ reference: 'GS-261110-4KQ7M' });
+
+      expect(bookingServiceMock.createBooking).toHaveBeenCalledWith(
+        {},
+        '7',
+        '9b2e5d10-77c4-4c1a-bf0e-3d5a8e2f6c41',
       );
     });
+  });
 
+  describe('remaining stub endpoints', () => {
     it('getMyBookings is not implemented', () => {
       expect(() => controller.getMyBookings({})).toThrow(
         NotImplementedException,
