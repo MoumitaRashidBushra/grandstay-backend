@@ -20,6 +20,12 @@ describe('SimulatedPaymentGateway', () => {
       response: expect.objectContaining({ code: 'PAYMENT_DECLINED' }),
     });
   });
+
+  it('rejects unsupported test cards', async () => {
+    await expect(gateway.charge('4111111111111111')).rejects.toMatchObject({
+      status: 400,
+    });
+  });
 });
 
 describe('BookingService', () => {
@@ -114,6 +120,106 @@ describe('BookingService', () => {
     );
   });
 
+  describe('quote', () => {
+    it('returns the available category and calculated stay total', async () => {
+      availability.search.mockResolvedValue({
+        checkIn: '2026-11-10',
+        checkOut: '2026-11-13',
+        nights: 3,
+        categories: [
+          {
+            id: 2,
+            name: 'Deluxe',
+            nightlyPrice: '4000.00',
+            total: '12000.00',
+          },
+        ],
+      });
+
+      await expect(service.quote(bookingDto)).resolves.toMatchObject({
+        categoryId: 2,
+        category: 'Deluxe',
+        nights: 3,
+        nightlyPrice: '4000.00',
+        total: '12000.00',
+      });
+    });
+
+    it('rejects a category that does not exist', async () => {
+      availability.search.mockResolvedValue({ categories: [] });
+      prisma.roomCategory.findUnique.mockResolvedValue(null);
+
+      await expect(service.quote(bookingDto)).rejects.toMatchObject({
+        status: 404,
+      });
+    });
+
+    it('rejects a guest count above the category capacity', async () => {
+      availability.search.mockResolvedValue({ categories: [] });
+      prisma.roomCategory.findUnique.mockResolvedValue({ capacity: 1 });
+
+      await expect(service.quote(bookingDto)).rejects.toMatchObject({
+        status: 422,
+      });
+    });
+
+    it('rejects a category with no availability for the selected dates', async () => {
+      availability.search.mockResolvedValue({ categories: [] });
+      prisma.roomCategory.findUnique.mockResolvedValue({ capacity: 3 });
+
+      await expect(service.quote(bookingDto)).rejects.toMatchObject({
+        status: 409,
+      });
+    });
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['invalid', 'not-a-uuid'],
+  ])('rejects a %s idempotency key before starting a transaction', async (_label, invalidKey) => {
+    await expect(
+      service.createBooking(bookingDto, '7', invalidKey),
+    ).rejects.toMatchObject({ status: 400 });
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('fails if the idempotency key record cannot be loaded', async () => {
+    tx.$queryRaw.mockReset().mockResolvedValueOnce([]);
+
+    await expect(service.createBooking(bookingDto, '7', key)).rejects.toMatchObject({
+      status: 500,
+    });
+  });
+
+  it('rejects reusing an idempotency key for different booking details', async () => {
+    tx.$queryRaw.mockReset().mockResolvedValueOnce([
+      {
+        requestHash: 'different-request-hash',
+        responseCode: null,
+        responseBody: null,
+      },
+    ]);
+
+    await expect(service.createBooking(bookingDto, '7', key)).rejects.toMatchObject({
+      status: 409,
+    });
+  });
+
+  it('fails rather than replaying an invalid stored idempotency response', async () => {
+    tx.$queryRaw.mockReset().mockResolvedValueOnce([
+      {
+        requestHash: expectedRequestHash(),
+        responseCode: 201,
+        responseBody: { status: 'CONFIRMED' },
+      },
+    ]);
+
+    await expect(service.createBooking(bookingDto, '7', key)).rejects.toMatchObject({
+      status: 500,
+    });
+  });
+
   it('calculates three nights at 4,000 BDT and records booking and payment atomically', async () => {
     tx.$queryRaw.mockReset();
     tx.$queryRaw
@@ -200,7 +306,7 @@ describe('BookingService', () => {
     tx.$queryRaw.mockReset();
     tx.$queryRaw.mockResolvedValueOnce([
       {
-        requestHash: expectedRequestHash(),
+        requestHash: expectedRequestHash('4242', '11999.00'),
         responseCode: null,
         responseBody: null,
       },
@@ -220,6 +326,92 @@ describe('BookingService', () => {
     expect(gateway.charge).not.toHaveBeenCalled();
     expect(tx.booking.create).not.toHaveBeenCalled();
     expect(tx.payment.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects a malformed quoted total before attempting payment', async () => {
+    tx.$queryRaw.mockReset().mockResolvedValueOnce([
+      {
+        requestHash: expectedRequestHash('4242', 'invalid'),
+        responseCode: null,
+        responseBody: null,
+      },
+    ]);
+
+    await expect(
+      service.createBooking(
+        {
+          ...bookingDto,
+          payment: { ...bookingDto.payment, expectedTotal: 'invalid' },
+        },
+        '7',
+        key,
+      ),
+    ).rejects.toMatchObject({ status: 409 });
+
+    expect(gateway.charge).not.toHaveBeenCalled();
+    expect(tx.booking.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects a missing category', async () => {
+    tx.$queryRaw.mockReset().mockResolvedValueOnce([
+      {
+        requestHash: expectedRequestHash(),
+        responseCode: null,
+        responseBody: null,
+      },
+    ]);
+    tx.hotelSettings.findUnique.mockResolvedValueOnce(null);
+    tx.roomCategory.findUnique.mockResolvedValueOnce(null);
+
+    await expect(service.createBooking(bookingDto, '7', key)).rejects.toMatchObject({
+      status: 404,
+    });
+
+    expect(availability.validateStay).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.any(Date),
+      'Asia/Dhaka',
+    );
+    expect(gateway.charge).not.toHaveBeenCalled();
+  });
+
+  it('rejects a guest count above the category capacity', async () => {
+    tx.$queryRaw.mockReset().mockResolvedValueOnce([
+      {
+        requestHash: expectedRequestHash(),
+        responseCode: null,
+        responseBody: null,
+      },
+    ]);
+    tx.roomCategory.findUnique.mockResolvedValueOnce({
+      id: 2,
+      name: 'Deluxe',
+      nightlyPrice: new Prisma.Decimal('4000.00'),
+      capacity: 1,
+    });
+
+    await expect(service.createBooking(bookingDto, '7', key)).rejects.toMatchObject({
+      status: 422,
+    });
+
+    expect(gateway.charge).not.toHaveBeenCalled();
+  });
+
+  it('rejects when no room remains available after simulated payment', async () => {
+    tx.$queryRaw.mockReset().mockResolvedValueOnce([
+      {
+        requestHash: expectedRequestHash(),
+        responseCode: null,
+        responseBody: null,
+      },
+    ]).mockResolvedValueOnce([]);
+
+    await expect(service.createBooking(bookingDto, '7', key)).rejects.toMatchObject({
+      status: 409,
+    });
+
+    expect(gateway.charge).toHaveBeenCalledWith(bookingDto.payment.cardNumber);
+    expect(tx.booking.create).not.toHaveBeenCalled();
   });
 
   it('replays a successful idempotent response without charging or writing again', async () => {
@@ -282,7 +474,10 @@ describe('BookingService', () => {
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
   });
 
-  function expectedRequestHash(cardLast4 = '4242'): string {
+  function expectedRequestHash(
+    cardLast4 = '4242',
+    expectedTotal = '12000.00',
+  ): string {
     return createHash('sha256')
       .update(
         JSON.stringify({
@@ -291,7 +486,7 @@ describe('BookingService', () => {
           checkOut: '2026-11-13',
           guests: 2,
           leadGuest: { name: 'Rahim Uddin', mobile: '01711000001' },
-          expectedTotal: '12000.00',
+          expectedTotal,
           cardLast4,
         }),
       )
