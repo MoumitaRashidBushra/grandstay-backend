@@ -230,13 +230,13 @@ const ENDPOINTS: Endpoint[] = [
     method: 'POST',
     path: '/api/v1/bookings/quote',
     body: {},
-    expect: allow(['CUSTOMER'], 501),
+    expect: allow(['CUSTOMER'], 400),
   },
   {
     method: 'POST',
     path: '/api/v1/bookings',
     body: {},
-    expect: allow(['CUSTOMER'], 501),
+    expect: allow(['CUSTOMER'], 400),
   },
   { method: 'GET', path: '/api/v1/bookings', expect: allow(['CUSTOMER'], 501) },
   {

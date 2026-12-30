@@ -29,39 +29,22 @@ export interface AvailableCategory {
   freeRooms: number;
 }
 
+export interface ValidatedStay {
+  checkIn: Date;
+  checkOut: Date;
+  guests: number;
+  nights: number;
+}
+
 @Injectable()
 export class AvailabilityService {
   constructor(private readonly prisma: PrismaService) {}
 
   async search(query: AvailabilityQuery, now = new Date()) {
-    const checkIn = this.requireDate(query.checkIn, 'checkIn');
-    const checkOut = this.requireDate(query.checkOut, 'checkOut');
-    const guests = this.requireGuests(query.guests);
-
-    if (checkOut.getTime() <= checkIn.getTime()) {
-      this.rejectStay('CHECKOUT_NOT_AFTER', 'Check-out must be after check-in');
-    }
-
-    const settings = await this.prisma.hotelSettings.findUnique({
-      where: { id: 1 },
-      select: { timezone: true },
-    });
-    const today = this.hotelToday(now, settings?.timezone ?? 'Asia/Dhaka');
-    const nights = this.nightsBetween(checkIn, checkOut);
-
-    if (checkIn.getTime() < today.getTime()) {
-      this.rejectStay('CHECKIN_IN_PAST', 'Check-in must be today or later');
-    }
-
-    const latestCheckIn = this.addDays(today, MAX_DAYS_AHEAD);
-
-    if (checkIn.getTime() > latestCheckIn.getTime()) {
-      this.rejectStay('BEYOND_WINDOW', 'Check-in must be within 365 days');
-    }
-
-    if (nights > MAX_NIGHTS) {
-      this.rejectStay('STAY_TOO_LONG', 'A stay can be at most 30 nights');
-    }
+    const { checkIn, checkOut, guests, nights } = await this.validateStay(
+      query,
+      now,
+    );
 
     const categories = await this.prisma.roomCategory.findMany({
       where: { capacity: { gte: guests } },
@@ -109,6 +92,54 @@ export class AvailabilityService {
       guests,
       nights,
       categories: available,
+    };
+  }
+
+  async validateStay(
+    query: AvailabilityQuery,
+    now = new Date(),
+    timezone?: string,
+  ): Promise<ValidatedStay> {
+    const checkIn = this.requireDate(query.checkIn, 'checkIn');
+    const checkOut = this.requireDate(query.checkOut, 'checkOut');
+    const guests = this.requireGuests(query.guests);
+
+    if (checkOut.getTime() <= checkIn.getTime()) {
+      this.rejectStay('CHECKOUT_NOT_AFTER', 'Check-out must be after check-in');
+    }
+
+    let hotelTimezone = timezone;
+
+    if (hotelTimezone === undefined) {
+      const settings = await this.prisma.hotelSettings.findUnique({
+        where: { id: 1 },
+        select: { timezone: true },
+      });
+      hotelTimezone = settings?.timezone ?? 'Asia/Dhaka';
+    }
+
+    const today = this.hotelToday(now, hotelTimezone);
+    const nights = this.nightsBetween(checkIn, checkOut);
+
+    if (checkIn.getTime() < today.getTime()) {
+      this.rejectStay('CHECKIN_IN_PAST', 'Check-in must be today or later');
+    }
+
+    const latestCheckIn = this.addDays(today, MAX_DAYS_AHEAD);
+
+    if (checkIn.getTime() > latestCheckIn.getTime()) {
+      this.rejectStay('BEYOND_WINDOW', 'Check-in must be within 365 days');
+    }
+
+    if (nights > MAX_NIGHTS) {
+      this.rejectStay('STAY_TOO_LONG', 'A stay can be at most 30 nights');
+    }
+
+    return {
+      checkIn,
+      checkOut,
+      guests,
+      nights,
     };
   }
 

@@ -29,6 +29,11 @@ import {
 } from '../controllers/srs/misc.controller.js';
 
 import { BookingConfirmationService } from '../services/bookings/booking-confirmation.service.js';
+import {
+  BookingService,
+  PAYMENT_GATEWAY,
+  SimulatedPaymentGateway,
+} from '../services/bookings/booking.service.js';
 import { AvailabilityService } from '../services/rooms/availability.service.js';
 import { RoomCategoryService } from '../services/rooms/room-category.service.js';
 import { RoomStatusService } from '../services/rooms/room-status.service.js';
@@ -41,6 +46,9 @@ import { StaffService } from '../services/staff/staff.service.js';
   providers: [
     StaffService,
     SettingsService,
+    BookingService,
+    SimulatedPaymentGateway,
+    { provide: PAYMENT_GATEWAY, useExisting: SimulatedPaymentGateway },
     BookingConfirmationService,
     AvailabilityService,
     RoomCategoryService,
