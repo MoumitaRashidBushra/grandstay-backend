@@ -46,6 +46,7 @@ describe('BookingsController', () => {
   const bookingServiceMock = {
     quote: jest.fn(),
     createBooking: jest.fn(),
+    getCustomerBookings: jest.fn(),
   };
 
   let controller: BookingsController;
@@ -94,11 +95,17 @@ describe('BookingsController', () => {
     });
   });
 
-  describe('remaining stub endpoints', () => {
-    it('getMyBookings is not implemented', () => {
-      expect(() => controller.getMyBookings({})).toThrow(
-        NotImplementedException,
-      );
+  describe('customer booking history', () => {
+    it('returns bookings for the authenticated customer', async () => {
+      bookingServiceMock.getCustomerBookings.mockResolvedValue([
+        { reference: 'GS-261110-4KQ7M' },
+      ]);
+
+      await expect(
+        controller.getMyBookings(reqFor('CUSTOMER', '7')),
+      ).resolves.toEqual([{ reference: 'GS-261110-4KQ7M' }]);
+
+      expect(bookingServiceMock.getCustomerBookings).toHaveBeenCalledWith('7');
     });
   });
 

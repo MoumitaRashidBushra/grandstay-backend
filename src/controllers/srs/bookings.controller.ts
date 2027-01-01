@@ -10,7 +10,6 @@ import {
   NotImplementedException,
   Param,
   Post,
-  Query,
   Req,
   Res,
   StreamableFile,
@@ -55,10 +54,8 @@ export class BookingsController {
 
   @Get()
   @Roles(UserRole.CUSTOMER)
-  getMyBookings(@Query() _query: unknown): never {
-    throw new NotImplementedException(
-      'Customer booking history is not implemented yet',
-    );
+  getMyBookings(@Req() request: AuthenticatedRequest) {
+    return this.bookingService.getCustomerBookings(request.user.sub);
   }
 
   @Get(':reference/confirmation.pdf')
