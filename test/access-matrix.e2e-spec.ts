@@ -238,7 +238,7 @@ const ENDPOINTS: Endpoint[] = [
     body: {},
     expect: allow(['CUSTOMER'], 400),
   },
-  { method: 'GET', path: '/api/v1/bookings', expect: allow(['CUSTOMER'], 501) },
+  { method: 'GET', path: '/api/v1/bookings', expect: allow(['CUSTOMER'], 200) },
   {
     method: 'GET',
     path: '/api/v1/bookings/:reference',
