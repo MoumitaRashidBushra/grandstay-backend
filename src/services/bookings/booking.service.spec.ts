@@ -63,6 +63,7 @@ describe('BookingService', () => {
   const prisma = {
     $transaction: jest.fn(),
     roomCategory: { findUnique: jest.fn() },
+    booking: { findMany: jest.fn() },
   };
   const availability = {
     search: jest.fn(),
@@ -118,6 +119,62 @@ describe('BookingService', () => {
       availability as never,
       gateway,
     );
+  });
+
+  describe('getCustomerBookings', () => {
+    it('maps customer and room booking information for the reservation page', async () => {
+      prisma.booking.findMany.mockResolvedValue([
+        {
+          reference: 'GS-261110-4KQ7M',
+          status: 'CONFIRMED',
+          checkIn,
+          checkOut,
+          nights: 3,
+          guests: 2,
+          leadGuestName: 'Rahim Uddin',
+          leadGuestMobile: '01711000001',
+          nightlyPrice: new Prisma.Decimal('4000.00'),
+          totalAmount: new Prisma.Decimal('12000.00'),
+          confirmedAt: new Date('2026-11-05T06:00:00.000Z'),
+          customer: {
+            fullName: 'Rahim Uddin',
+            mobile: '01711000001',
+          },
+          room: {
+            number: '202',
+            floor: 2,
+            category: { name: 'Deluxe' },
+          },
+        },
+      ]);
+
+      await expect(service.getCustomerBookings('7')).resolves.toEqual([
+        expect.objectContaining({
+          reference: 'GS-261110-4KQ7M',
+          status: 'CONFIRMED',
+          customer: {
+            name: 'Rahim Uddin',
+            mobile: '01711000001',
+          },
+          leadGuest: {
+            name: 'Rahim Uddin',
+            mobile: '01711000001',
+          },
+          room: {
+            number: '202',
+            category: 'Deluxe',
+            floor: 2,
+          },
+          totalAmount: '12000.00',
+        }),
+      ]);
+
+      expect(prisma.booking.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { customerId: 7n },
+        }),
+      );
+    });
   });
 
   describe('quote', () => {

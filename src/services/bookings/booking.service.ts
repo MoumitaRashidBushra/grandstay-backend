@@ -78,6 +78,31 @@ export interface BookingConfirmation {
   confirmationUrl: string;
 }
 
+export interface CustomerBookingSummary {
+  reference: string;
+  status: 'CONFIRMED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'CANCELLED' | 'NO_SHOW';
+  room: {
+    number: string;
+    category: string;
+    floor: number;
+  };
+  customer: {
+    name: string;
+    mobile: string | null;
+  };
+  leadGuest: {
+    name: string;
+    mobile: string;
+  };
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  guests: number;
+  nightlyPrice: string;
+  totalAmount: string;
+  confirmedAt: string;
+}
+
 const REFERENCE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
 @Injectable()
@@ -133,6 +158,80 @@ export class BookingService {
       nightlyPrice: category.nightlyPrice,
       total: category.total,
     };
+  }
+
+  async getCustomerBookings(
+    customerId: string,
+  ): Promise<CustomerBookingSummary[]> {
+    const bookings = await this.prisma.booking.findMany({
+      where: { customerId: BigInt(customerId) },
+      orderBy: { checkIn: 'desc' },
+      select: {
+        reference: true,
+        status: true,
+        checkIn: true,
+        checkOut: true,
+        nights: true,
+        guests: true,
+        leadGuestName: true,
+        leadGuestMobile: true,
+        nightlyPrice: true,
+        totalAmount: true,
+        confirmedAt: true,
+        customer: {
+          select: {
+            fullName: true,
+            mobile: true,
+          },
+        },
+        room: {
+          select: {
+            number: true,
+            floor: true,
+            category: {
+              select: {
+                name: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    return bookings.map((booking) => {
+      const checkIn = this.formatDate(booking.checkIn);
+      const checkOut = this.formatDate(booking.checkOut);
+
+      return {
+        reference: booking.reference,
+        status: booking.status,
+        room: {
+          number: booking.room.number,
+          category: booking.room.category.name,
+          floor: booking.room.floor,
+        },
+        customer: {
+          name: booking.customer.fullName,
+          mobile: booking.customer.mobile,
+        },
+        leadGuest: {
+          name: booking.leadGuestName,
+          mobile: booking.leadGuestMobile,
+        },
+        checkIn,
+        checkOut,
+        nights:
+          booking.nights ??
+          Math.round(
+            (booking.checkOut.getTime() - booking.checkIn.getTime()) /
+              86_400_000,
+          ),
+        guests: booking.guests,
+        nightlyPrice: booking.nightlyPrice.toFixed(2),
+        totalAmount: booking.totalAmount.toFixed(2),
+        confirmedAt: booking.confirmedAt.toISOString(),
+      };
+    });
   }
 
   async createBooking(
